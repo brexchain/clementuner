@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+:root{
+  --plush:#143a33; --plush-deep:#0a1f1c; --ivory:#f6ecd6; --muted:#b4c7bd;
+  --brass:#e0b96f; --tune:#8df2c3; --off:#ffb25e; --line:rgba(246,236,214,.22);
+  --font:Optima,"Gill Sans","Gill Sans MT",Candara,"Trebuchet MS",sans-serif;
+}
+*{box-sizing:border-box}
+html{height:100%;background:var(--plush-deep);-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100%;color:var(--ivory);font:16px/1.45 var(--font);}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(90vmax 80vmax at 50% 38%,#25594d 0,var(--plush) 45%,var(--plush-deep) 100%)}
+main{min-height:100vh;min-height:100dvh;display:grid;align-items:center;justify-content:center;
+  grid-template-columns:minmax(200px,270px) auto minmax(220px,270px);gap:clamp(16px,4vw,72px);padding:14px 24px}
+.guitar{--h:max(700px,calc(100dvh - 28px));position:relative;height:var(--h);aspect-ratio:740/1270}
+.guitar svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block}
+#still{filter:drop-shadow(0 14px 18px rgba(0,0,0,.5))}
+svg text{font-family:var(--font);text-anchor:middle}
+h1{font-size:clamp(30px,3vw,42px);line-height:1.08;font-weight:500;margin:0 0 22px;text-wrap:balance}
+dl{margin:0;display:grid;gap:14px}
+dt{color:var(--brass);font-size:18px}
+dd{margin:0;color:var(--muted);font-size:15px}
+.panel{display:grid;gap:18px}
+.field{display:grid;gap:6px}
+.field>span,.field>label{font-size:14px;color:var(--muted)}
+button,select{font:inherit;color:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:rgba(4,18,15,.42);padding:0 14px;cursor:pointer}
+select{width:100%} option{color:#111;background:#fff}
+button:hover,select:hover{border-color:var(--brass)}
+:focus-visible{outline:3px solid var(--brass);outline-offset:3px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
+.seg button{padding:0 8px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ivory);color:#17342e;border-color:var(--ivory)}
+.step{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}
+.step button{padding:0;font-size:20px}
+.step output{font-variant-numeric:tabular-nums}
+#mic{background:var(--brass);border-color:var(--brass);color:#22190a;font-weight:600}
+#mic:hover{background:#efcc88}
+#mic.on{background:transparent;color:var(--ivory);border-color:var(--line)}
+#msg{margin:0;color:#ffd0a0;font-size:15px}
+#msg:empty{display:none}
+#hole{position:absolute;left:50%;top:50.4%;width:43%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:0;padding:0;
+  background:radial-gradient(circle at 50% 40%,#2b1a10,#0d0705 75%);display:grid;place-content:center;justify-items:center;gap:8px;font-size:clamp(16px,2.3vh,21px);line-height:1.2}
+#hole svg{position:static;width:clamp(34px,5vh,50px);height:auto;color:var(--brass)}
+#hole:hover{background:radial-gradient(circle at 50% 40%,#472b19,#150b07 80%)}
+#hole[hidden]{display:none}
+.peg{cursor:pointer;outline:none}
+.peg .btn{fill:url(#pearl);stroke:#8c7a58;stroke-width:1.5}
+.peg text{fill:#2b2115;font-size:36px;font-weight:600}
+.peg:hover .btn{stroke:var(--brass);stroke-width:4}
+.peg:focus-visible .btn{stroke:var(--brass);stroke-width:6}
+.peg .post{fill:#cfc8b8;stroke:#4d463a;stroke-width:2}
+.peg.active .btn{fill:var(--brass)}
+.peg.locked .btn{stroke:#fff;stroke-width:4}
+.peg.done .post{fill:var(--tune)}
+.peg .tick{display:none;fill:none;stroke:#0b6a48;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.peg.done .tick{display:block}
+.wn{fill:#d9cbb0;font-size:27px}
+.wn.target{fill:var(--brass);font-weight:700}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:940px){
+  main{grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start;gap:12px;padding:10px 14px max(14px,env(safe-area-inset-bottom))}
+  .guitar{--h:min(calc(100dvh - 158px),calc((100vw - 20px)*1.716));min-height:480px;order:1}
+  .panel{order:2;width:100%;max-width:460px;grid-template-columns:1fr 1fr;gap:12px}
+  .panel>#msg{grid-column:1/-1;order:-1}
+  .actions{grid-column:1/-1;order:-1}
+  .about{order:3;width:100%;max-width:460px;padding-top:14px}
+}

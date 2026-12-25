@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10302b">
+<title>Gitarren-Stimmgerät</title>
+<style>
+:root{
+  --plush:#143a33; --plush-deep:#0a1f1c; --ivory:#f6ecd6; --muted:#b4c7bd;
+  --brass:#e0b96f; --tune:#8df2c3; --off:#ffb25e; --line:rgba(246,236,214,.22);
+  --font:Optima,"Gill Sans","Gill Sans MT",Candara,"Trebuchet MS",sans-serif;
+}
+*{box-sizing:border-box}
+html{height:100%;background:var(--plush-deep);-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100%;color:var(--ivory);font:16px/1.45 var(--font);}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(90vmax 80vmax at 50% 38%,#25594d 0,var(--plush) 45%,var(--plush-deep) 100%)}
+main{min-height:100vh;min-height:100dvh;display:grid;align-items:center;justify-content:center;
+  grid-template-columns:minmax(200px,270px) auto minmax(220px,270px);gap:clamp(16px,4vw,72px);padding:14px 24px}
+.guitar{--h:max(700px,calc(100dvh - 28px));position:relative;height:var(--h);aspect-ratio:740/1270}
+.guitar svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block}
+#still{filter:drop-shadow(0 14px 18px rgba(0,0,0,.5))}
+svg text{font-family:var(--font);text-anchor:middle}
+h1{font-size:clamp(30px,3vw,42px);line-height:1.08;font-weight:500;margin:0 0 22px;text-wrap:balance}
+dl{margin:0;display:grid;gap:14px}
+dt{color:var(--brass);font-size:18px}
+dd{margin:0;color:var(--muted);font-size:15px}
+.panel{display:grid;gap:18px}
+.field{display:grid;gap:6px}
+.field>span,.field>label{font-size:14px;color:var(--muted)}
+button,select{font:inherit;color:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:rgba(4,18,15,.42);padding:0 14px;cursor:pointer}
+select{width:100%} option{color:#111;background:#fff}
+button:hover,select:hover{border-color:var(--brass)}
+:focus-visible{outline:3px solid var(--brass);outline-offset:3px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
+.seg button{padding:0 8px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ivory);color:#17342e;border-color:var(--ivory)}
+.step{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}
+.step button{padding:0;font-size:20px}
+.step output{font-variant-numeric:tabular-nums}
+#mic{background:var(--brass);border-color:var(--brass);color:#22190a;font-weight:600}
+#mic:hover{background:#efcc88}
+#mic.on{background:transparent;color:var(--ivory);border-color:var(--line)}
+#msg{margin:0;color:#ffd0a0;font-size:15px}
+#msg:empty{display:none}
+#hole{position:absolute;left:50%;top:50.4%;width:43%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:0;padding:0;
+  background:radial-gradient(circle at 50% 40%,#2b1a10,#0d0705 75%);display:grid;place-content:center;justify-items:center;gap:8px;font-size:clamp(16px,2.3vh,21px);line-height:1.2}
+#hole svg{position:static;width:clamp(34px,5vh,50px);height:auto;color:var(--brass)}
+#hole:hover{background:radial-gradient(circle at 50% 40%,#472b19,#150b07 80%)}
+#hole[hidden]{display:none}
+.peg{cursor:pointer;outline:none}
+.peg .btn{fill:url(#pearl);stroke:#8c7a58;stroke-width:1.5}
+.peg text{fill:#2b2115;font-size:36px;font-weight:600}
+.peg:hover .btn{stroke:var(--brass);stroke-width:4}
+.peg:focus-visible .btn{stroke:var(--brass);stroke-width:6}
+.peg .post{fill:#cfc8b8;stroke:#4d463a;stroke-width:2}
+.peg.active .btn{fill:var(--brass)}
+.peg.locked .btn{stroke:#fff;stroke-width:4}
+.peg.done .post{fill:var(--tune)}
+.peg .tick{display:none;fill:none;stroke:#0b6a48;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.peg.done .tick{display:block}
+.wn{fill:#d9cbb0;font-size:27px}
+.wn.target{fill:var(--brass);font-weight:700}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:940px){
+  main{grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start;gap:12px;padding:10px 14px max(14px,env(safe-area-inset-bottom))}
+  .guitar{--h:min(calc(100dvh - 158px),calc((100vw - 20px)*1.716));min-height:480px;order:1}
+  .panel{order:2;width:100%;max-width:460px;grid-template-columns:1fr 1fr;gap:12px}
+  .panel>#msg{grid-column:1/-1;order:-1}
+  .actions{grid-column:1/-1;order:-1}
+  .about{order:3;width:100%;max-width:460px;padding-top:14px}
+}
+</style>
+</head>
+<body>
+<main>
+  <section class="about">
+    <h1>Gitarren&shy;-Stimmgerät</h1>
+    <dl>
+      <div><dt>Rad</dt><dd>Die Rosette dreht den gespielten Ton unter die Marke am Griffbrett.</dd></div>
+      <div><dt>Nadel</dt><dd>Links heißt zu tief, rechts zu hoch, in der Mitte stimmt die Saite.</dd></div>
+      <div><dt>Durchschnitt</dt><dd>Der Steg mittelt die letzten drei Sekunden. Die Punkte sind Einzelmessungen.</dd></div>
+      <div><dt>Wirbel</dt><dd>Antippen hält eine Saite fest, nochmal antippen löst sie.</dd></div>
+    </dl>
+  </section>
+
+  <div class="guitar">
+    <svg id="still" viewBox="30 0 740 1270" aria-hidden="true"></svg>
+    <svg id="live" viewBox="30 0 740 1270" role="group" aria-label="Stimmanzeige"></svg>
+    <button id="hole" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg>
+      <span>Stimmen<br>starten</span>
+    </button>
+  </div>
+
+  <section class="panel" aria-label="Einstellungen">
+    <div class="seg actions"><button id="mic" type="button">Mikrofon starten</button><button id="tone" type="button">Ton anhören</button></div>
+    <p id="msg" role="alert"></p>
+    <div class="field"><label for="tuning">Stimmung</label><select id="tuning"></select></div>
+    <div class="field"><span>Erkennung</span><div class="seg" id="mode"><button type="button" data-v="auto">Saiten</button><button type="button" data-v="chrom">Alle Töne</button></div></div>
+    <div class="field"><span>Kammerton a¹</span><div class="step"><button type="button" id="aDown" aria-label="Kammerton tiefer">−</button><output id="aOut"></output><button type="button" id="aUp" aria-label="Kammerton höher">+</button></div></div>
+    <div class="field"><span>Notennamen</span><div class="seg" id="names"><button type="button" data-v="de">B, H</button><button type="button" data-v="en">A♯, B</button></div></div>
+  </section>
+  <div class="sr" id="say" aria-live="polite"></div>
+</main>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const CX=400, CY=640, NUT=278, SADDLE=917;
+const TUNINGS={
+  "Standard":[40,45,50,55,59,64], "Drop D":[38,45,50,55,59,64], "Halbton tiefer":[39,44,49,54,58,63],
+  "Ganzton tiefer":[38,43,48,53,57,62], "DADGAD":[38,45,50,55,57,62], "Open G":[38,43,50,55,59,62], "Open D":[38,45,50,54,57,62]
+};
+const NAMES={de:["C","C♯","D","D♯","E","F","F♯","G","G♯","A","B","H"],en:["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"]};
+const WINDOW=3000, OK=3;               // Mittelungsfenster in ms, "stimmt" in Cent
+
+/* ---------- Einstellungen ---------- */
+const cfg={tuning:"Standard",mode:"auto",a4:440,names:"de"};
+try{
+  const s=JSON.parse(localStorage.getItem("stimmgeraet")||"{}");
+  if(TUNINGS[s.tuning])cfg.tuning=s.tuning;
+  if(s.mode==="chrom")cfg.mode="chrom";
+  if(s.names==="en")cfg.names="en";
+  if(s.a4>=415&&s.a4<=466)cfg.a4=Math.round(s.a4);
+}catch(e){}
+const save=()=>{try{localStorage.setItem("stimmgeraet",JSON.stringify(cfg))}catch(e){}};
+const strings=()=>TUNINGS[cfg.tuning];
+const name=m=>NAMES[cfg.names][((m%12)+12)%12];
+const freq=m=>cfg.a4*2**((m-69)/12);
+const fmt=(v,d=1)=>{const r=v.toFixed(d);const z=Number(r)===0;return (z?"±":v>0?"+":"−")+Math.abs(v).toFixed(d).replace(".",",")};
+
+/* ---------- Tonhöhenerkennung (McLeod / normierte Autokorrelation) ---------- */
+function detect(b,sr){
+  const N=b.length; let e=0;
+  for(let i=0;i<N;i++)e+=b[i]*b[i];
+  const rms=Math.sqrt(e/N);
+  if(rms<0.0025)return{rms};
+  const maxLag=Math.min(N>>1,Math.ceil(sr/58)), minLag=Math.floor(sr/1100), n=new Float32Array(maxLag+1);
+  let m=2*e;
+  for(let t=0;t<=maxLag;t++){
+    let r=0; const L=N-t;
+    for(let i=0;i<L;i++)r+=b[i]*b[i+t];
+    if(t>0)m-=b[t-1]*b[t-1]+b[N-t]*b[N-t];
+    n[t]=m>0?2*r/m:0;
+  }
+  let t=1; while(t<maxLag&&n[t]>0)t++;
+  const peaks=[]; let best=0;
+  while(t<maxLag){
+    while(t<maxLag&&n[t]<=0)t++;
+    let p=t; while(t<maxLag&&n[t]>0){if(n[t]>n[p])p=t;t++}
+    if(p>=minLag&&p<maxLag&&n[p]>=n[p-1]&&n[p]>=n[p+1]){peaks.push(p);best=Math.max(best,n[p])}
+  }
+  const p=peaks.find(q=>n[q]>=best*.9);
+  if(!p||n[p]<.88)return{rms};
+  const a=n[p-1],c=n[p+1],d=a-2*n[p]+c;
+  return{rms,clarity:n[p],f:sr/(p+(d?(a-c)/(2*d):0))};
+}
+
+/* ---------- Gitarre zeichnen ---------- */
+let seed=11; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const polar=(r,deg)=>[CX+r*Math.sin(deg*Math.PI/180),CY-r*Math.cos(deg*Math.PI/180)];
+const P=(x,y)=>x.toFixed(1)+" "+y.toFixed(1);
+function sector(r1,r2,a,b){return`M${P(...polar(r1,a))}L${P(...polar(r2,a))}A${r2} ${r2} 0 0 1 ${P(...polar(r2,b))}L${P(...polar(r1,b))}A${r1} ${r1} 0 0 0 ${P(...polar(r1,a))}Z`}
+const BODY=(()=>{
+  const R=[[400,405],[470,405,500,398,560,412],[640,430,670,492,664,562],[658,625,634,650,637,705],[641,770,745,815,756,945],[767,1095,660,1252,400,1252]];
+  let d="M400 405"; for(let i=1;i<R.length;i++)d+="C"+R[i].join(" ");
+  const pts=[R[0]]; for(let i=1;i<R.length;i++){const s=R[i];pts.push([s[0],s[1]],[s[2],s[3]],[s[4],s[5]])}
+  pts.reverse(); for(let i=1;i<pts.length;i+=3)d+="C"+[0,1,2].map(k=>(800-pts[i+k][0])+" "+pts[i+k][1]).join(" ");
+  return d+"Z";
+})();
+const HEAD="M346 278C342 262 322 250 318 226L312 44C311 26 330 20 350 26C372 32 384 14 400 14C416 14 428 32 450 26C470 20 489 26 488 44L482 226C478 250 458 262 454 278Z";
+const BRIDGE="M208 925C208 908 222 900 240 900H560C578 900 592 908 592 925V996C592 1016 574 1020 552 1022C500 1026 460 1044 400 1044C340 1044 300 1026 248 1022C226 1020 208 1016 208 996Z";
+const rows=[[332,226],[332,150],[332,74],[468,74],[468,150],[468,226]];   // Mechaniken, tiefe zu hoher Saite
+const nutX=i=>CX+(i-2.5)*16, sadX=i=>CX+(i-2.5)*23;
+const ABALONE=["#2f8f93","#58b7a4","#8fd3b5","#c7b6d6","#d98fb0","#6f8fc9","#3c6fa6","#4fae8d"];
+
+(function still(){
+  let grain="";
+  for(let x=0;x<370;x+=2.2+rnd()*2.4+x/130){
+    const o=(.08+rnd()*.17).toFixed(2), w=(.6+rnd()*1.1).toFixed(1), k=(rnd()*5-2.5).toFixed(1);
+    for(const s of[1,-1])grain+=`<path d="M${400+s*x} 395Q${400+s*(x+ +k)} 800 ${400+s*x} 1260" stroke-width="${w}" opacity="${o}"/>`;
+  }
+  let rose="";
+  for(let i=0;i<46;i++){const y=896+i*3.4;rose+=`<path d="M200 ${y}Q300 ${y+rnd()*12-6} 400 ${y+rnd()*8-4}T600 ${y}" stroke-width="${(.6+rnd()*1.6).toFixed(1)}" opacity="${(.12+rnd()*.3).toFixed(2)}"/>`}
+  let hg="";
+  for(let i=0;i<30;i++){const x=308+i*6.4;hg+=`<path d="M${x} 10Q${x+rnd()*14-7} 150 ${x+rnd()*6-3} 282" stroke-width="${(.6+rnd()*1.8).toFixed(1)}" opacity="${(.12+rnd()*.3).toFixed(2)}"/>`}
+  let ab="",hue=0;
+  for(let a=0;a<360;a+=3){hue=(hue+1+Math.floor(rnd()*3))%8;ab+=`<path d="${sector(206,217,a,a+3.2)}" fill="${ABALONE[hue]}"/>`}
+  let frets="";
+  [312,343,371.5,398,422].forEach(y=>{const w=52+(y-NUT)*.075;frets+=`<path d="M${400-w} ${y}H${400+w}" stroke="#d8cfb8" stroke-width="3.4"/><path d="M${400-w} ${y+2.4}H${400+w}" stroke="#000" opacity=".5" stroke-width="1.4"/>`});
+  const diamond=(x,y,w,h)=>`<path d="M${x} ${y-h}L${x+w} ${y}L${x} ${y+h}L${x-w} ${y}Z" fill="url(#aba)"/>`;
+  $("still").innerHTML=`<defs>
+    <radialGradient id="spruce" gradientUnits="userSpaceOnUse" cx="400" cy="800" r="500"><stop offset="0" stop-color="#f3cf8c"/><stop offset=".5" stop-color="#e5ae5f"/><stop offset=".8" stop-color="#b8692b"/><stop offset="1" stop-color="#64290f"/></radialGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".34" stop-color="#fff" stop-opacity="0"/><stop offset=".8" stop-color="#2a0d00" stop-opacity="0"/><stop offset="1" stop-color="#2a0d00" stop-opacity=".3"/></linearGradient>
+    <linearGradient id="rw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b3020"/><stop offset="1" stop-color="#2d150e"/></linearGradient>
+    <linearGradient id="eb" x1="0" x2="1"><stop offset="0" stop-color="#191310"/><stop offset=".5" stop-color="#352a24"/><stop offset="1" stop-color="#191310"/></linearGradient>
+    <linearGradient id="aba" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#58b7a4"/><stop offset=".4" stop-color="#d7e6d2"/><stop offset=".65" stop-color="#d59dbd"/><stop offset="1" stop-color="#4a86b8"/></linearGradient>
+    <clipPath id="cb"><path d="${BODY}"/></clipPath><clipPath id="ch"><path d="${HEAD}"/></clipPath><clipPath id="cr"><path d="${BRIDGE}"/></clipPath></defs>
+  <path d="${BODY}" fill="#2b120a" stroke="#2b120a" stroke-width="16"/>
+  <path d="${BODY}" fill="url(#spruce)"/>
+  <g clip-path="url(#cb)"><g stroke="#7a3d12" fill="none">${grain}</g>
+    <path d="${BODY}" fill="none" stroke="#3a1a0c" stroke-width="29"/><path d="${BODY}" fill="none" stroke="url(#aba)" stroke-width="25"/><path d="${BODY}" fill="none" stroke="#3a1a0c" stroke-width="17"/><path d="${BODY}" fill="none" stroke="#f4e6c4" stroke-width="13"/>
+    <path d="${BODY}" fill="url(#gloss)"/></g>
+  <circle cx="${CX}" cy="${CY+4}" r="223" fill="#4a1f08" opacity=".35"/>
+  <circle cx="${CX}" cy="${CY}" r="221" fill="#f4e6c4"/><circle cx="${CX}" cy="${CY}" r="219" fill="#1b0f0a"/>${ab}
+  <path d="${HEAD}" fill="url(#rw)"/><g clip-path="url(#ch)" stroke="#0f0502" fill="none">${hg}</g>
+  <path d="${HEAD}" fill="none" stroke="#f1dfb8" stroke-width="3.5"/>
+  ${diamond(400,44,9,17)}
+  <path d="M348 ${NUT}H452L463 423Q400 408 337 423Z" fill="url(#eb)"/>${frets}
+  <g transform="translate(0,-1)">${diamond(400,357,7,9)}${diamond(400,411,6,7)}</g>
+  <rect x="345" y="${NUT-5}" width="110" height="10" rx="2" fill="#f7eed9"/>
+  <path d="${BRIDGE}" transform="translate(0,8)" fill="#3a1704" opacity=".45"/>
+  <path d="${BRIDGE}" fill="url(#rw)"/><g clip-path="url(#cr)" stroke="#0d0402" fill="none">${rose}</g>
+  <path d="${BRIDGE}" fill="none" stroke="#7d4a31" stroke-width="2"/>
+  <rect x="318" y="${SADDLE-5}" width="164" height="9" rx="4" fill="#f7eed9"/>`;
+})();
+
+const avgX=c=>CX+Math.sign(c)*Math.min(1,Math.abs(c)/50)**.6*156;   // Mitte gespreizt, damit kleine Abweichungen sichtbar sind
+const NY=CY+34, NR=140, NA=62;                                       // Nadel: Drehpunkt, Radius, Ausschlag
+const na=(r,c)=>{const a=c/50*NA*Math.PI/180;return[CX+r*Math.sin(a),NY-r*Math.cos(a)]};
+const narc=(r,a,b)=>`M${P(...na(r,a))}A${r} ${r} 0 0 1 ${P(...na(r,b))}`;
+
+(function live(){
+  let ticks="",labels="",gauge="",pegs="",str="",scale="",pins="";
+  for(let i=0;i<120;i++){const a=i*3,big=i%10===0;ticks+=`<path d="M${P(...polar(201,a))}L${P(...polar(big?194:197,a))}" stroke="${big?"#e0b96f":"#8c7a62"}" stroke-width="${big?3:1.4}"/>`}
+  for(let i=0;i<12;i++)labels+=`<g transform="rotate(${i*30} ${CX} ${CY})"><text class="wn" x="${CX}" y="${CY-168}"></text></g>`;
+  for(let c=-50;c<=50;c+=5){const big=c%25===0;gauge+=`<path d="M${P(...na(NR,c))}L${P(...na(big?NR-17:NR-9,c))}" stroke="${c?"#d9cbb0":"#8df2c3"}" stroke-width="${big?3.4:1.8}"/>`}
+  for(const c of[-50,-25,-5,0,5,25,50]){const x=avgX(c);
+    scale+=`<path d="M${x} ${c?983:976}V${c?997:1003}" stroke="${c?"#d9cbb0":"#8df2c3"}" stroke-width="${c?2.4:4}"/>`;
+    if(c)scale+=`<text x="${x}" y="1018" font-size="19" fill="#ecdfc4">${c>0?"+":"−"}${Math.abs(c)}</text>`}
+  rows.forEach(([x,y],i)=>{const s=i<3?-1:1,bx=x+s*92;
+    pegs+=`<g class="peg" data-i="${i}" role="button" tabindex="0" aria-pressed="false"><rect x="${Math.min(x,x+s*142)}" y="${y-37}" width="142" height="74" fill="transparent"/>
+      <rect x="${Math.min(x+s*18,x+s*56)}" y="${y-5}" width="38" height="10" fill="#cfc8b8"/><rect x="${Math.min(x+s*46,x+s*56)}" y="${y-13}" width="10" height="26" rx="4" fill="#a39a86"/>
+      <path class="btn" d="M${bx-s*36} ${y-14}C${bx-s*20} ${y-34} ${bx+s*44} ${y-38} ${bx+s*44} ${y}C${bx+s*44} ${y+38} ${bx-s*20} ${y+34} ${bx-s*36} ${y+14}Z"/>
+      <text x="${bx+s*5}" y="${y+12}"></text><circle class="post" cx="${x}" cy="${y}" r="13"/><path class="tick" d="M${x-6} ${y}l4.5 5l8 -9.5"/></g>`;
+    str+=`<g class="s"><path class="glow" stroke="#fff3cf" fill="none" opacity="0"/><path class="w" stroke="${i<4?"#c99a5b":"#e9e6df"}" fill="none" stroke-width="${[5,4.3,3.6,2.9,2.3,1.9][i]}"/><path class="hi" stroke="#fff6dc" opacity=".55" fill="none" stroke-width="${[1.4,1.2,1,.9,.8,.7][i]}"/></g>`;
+    pins+=`<circle cx="${sadX(i)}" cy="946" r="7.5" fill="#f7eed9" stroke="#1d0d07" stroke-width="2"/><circle cx="${sadX(i)}" cy="946" r="2.4" fill="#2f8f93"/>`;
+  });
+  $("live").innerHTML=`<defs>
+    <linearGradient id="pearl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset=".55" stop-color="#eadfc8"/><stop offset="1" stop-color="#c9b994"/></linearGradient>
+    <radialGradient id="dark" cx=".5" cy=".42" r=".62"><stop offset="0" stop-color="#2d1b11"/><stop offset="1" stop-color="#0b0604"/></radialGradient>
+    <radialGradient id="halo"><stop offset=".35" stop-color="#8df2c3" stop-opacity=".42"/><stop offset="1" stop-color="#8df2c3" stop-opacity="0"/></radialGradient>
+    <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1270"><stop offset=".322" stop-color="#fff"/><stop offset=".338" stop-color="#000"/><stop offset=".678" stop-color="#000"/><stop offset=".694" stop-color="#fff"/></linearGradient>
+    <mask id="ms" maskUnits="userSpaceOnUse" x="0" y="0" width="800" height="1270"><rect width="800" height="1270" fill="url(#fade)"/></mask></defs>
+  <g mask="url(#ms)">${str}</g>${pegs}${pins}
+  <circle cx="${CX}" cy="${CY}" r="203" fill="#241510"/><circle cx="${CX}" cy="${CY}" r="158" fill="url(#dark)" stroke="#e0b96f" stroke-width="3"/>
+  <g id="wheel">${ticks}${labels}</g>
+  <circle id="haloC" cx="${CX}" cy="${CY}" r="156" fill="url(#halo)" opacity="0"/>
+  <path id="mark" d="M${CX-13} ${CY-223}H${CX+13}L${CX} ${CY-195}Z" fill="#fff6dc" stroke="#241510" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M${CX-20} ${CY-196}V${CY-160}M${CX+20} ${CY-196}V${CY-160}" stroke="#fff6dc" stroke-width="2.5" stroke-linecap="round" opacity=".85"/>
+  <g id="gauge"><path d="${narc(NR,-50,50)}" fill="none" stroke="#d9cbb0" stroke-width="1.6"/><path d="${narc(NR-4,-OK,OK)}" fill="none" stroke="#8df2c3" stroke-width="9"/>${gauge}
+    <text x="${CX-88}" y="${NY-22}" font-size="30" fill="#d9cbb0">♭</text><text x="${CX+88}" y="${NY-22}" font-size="30" fill="#d9cbb0">♯</text></g>
+  <g id="needle"><path d="M${CX-3.6} ${NY+6}L${CX-.9} ${NY-NR+8}H${CX+.9}L${CX+3.6} ${NY+6}Z" fill="#fff6dc" id="needleP"/></g>
+  <circle cx="${CX}" cy="${NY}" r="9" fill="#e0b96f" stroke="#3b2413" stroke-width="2"/>
+  <text id="note" x="${CX}" y="${CY+111}" font-size="76" font-weight="600" fill="#fff6dc"></text>
+  <text id="hz" x="${CX}" y="${CY+139}" font-size="23" fill="#d9cbb0"></text>
+  <path d="M${CX-156} 990H${CX+156}" stroke="#d9cbb0" stroke-width="1.6"/>${scale}<g id="dots"></g>
+  <g id="avgM" opacity=".35"><path id="avgP" d="M0 -19L9 0L0 19L-9 0Z" fill="#fff6dc" stroke="#1d0d07" stroke-width="2.5"/></g>
+  <text id="tip" x="${CX}" y="1107" font-size="42" font-weight="600" fill="#3a1706"></text>
+  <text id="avgT" x="${CX}" y="1150" font-size="29" fill="#3a1706"></text>`;
+})();
+
+const strEls=[...document.querySelectorAll(".s")].map(g=>[...g.children]);
+const pegEls=[...document.querySelectorAll(".peg")], wn=[...document.querySelectorAll(".wn")];
+function drawString(i,off){
+  const [px,py]=rows[i],d=`M${px} ${py}L${nutX(i)} ${NUT}Q${((nutX(i)+sadX(i))/2+off).toFixed(2)} ${(NUT+SADDLE)/2} ${sadX(i)} ${SADDLE}V946`;
+  strEls[i].forEach(p=>p.setAttribute("d",d));
+}
+for(let i=0;i<6;i++)drawString(i,0);
+const DOTS=36; $("dots").innerHTML=`<circle r="4" cy="990" fill="#ffb25e" opacity="0"/>`.repeat(DOTS);
+const dots=[...$("dots").children];
+
+/* ---------- Zustand ---------- */
+let locked=-1, active=-1, target=null, last=null, lastT=-1e9, heardT=-1e9, recent=[], hist=[], done=new Set(), okSince=0;
+let ctx,stream,analyser,buf,running=false,starting=false,muteUntil=0,wake=null;
+let wheel=0,needle=0,avgPos=0,level=0,live=0,stable="idle",noteName=-1;
+const T=(id,v)=>{const e=$(id);if(e.textContent!==v)e.textContent=v};
+
+function clearReading(){last=null;lastT=-1e9;recent=[];hist=[];okSince=0;target=null;active=-1}
+function reading(f,now){
+  const midi=69+12*Math.log2(f/cfg.a4);
+  if(now-heardT>400)recent=[]; heardT=now;
+  recent.push(midi); if(recent.length>5)recent.shift();
+  const med=[...recent].sort((a,b)=>a-b)[recent.length>>1];
+  if(recent.length<3||Math.abs(midi-med)>1.5)return;    // Ausreißer und Oktavsprünge verwerfen
+  let tm,si=-1;
+  if(locked>=0){si=locked;tm=strings()[si]}
+  else if(cfg.mode==="auto"){const s=strings();si=s.reduce((b,m,i)=>Math.abs(m-med)<Math.abs(s[b]-med)-(b===active?.4:0)?i:b,active>=0?active:0);tm=s[si]}
+  else tm=target!==null&&Math.abs(med-target)<.6?target:Math.round(med);
+  if(tm!==target||si!==active||now-lastT>1500){hist=[];okSince=0}
+  target=tm;active=si;last=med;lastT=now;
+  hist.push({t:now,c:(med-tm)*100});
+  hist=hist.filter(h=>now-h.t<WINDOW);
+  const a=mean();
+  if(Math.abs(a)<=OK&&Math.abs((med-tm)*100)<=OK+2){
+    okSince=okSince||now;
+    if(si>=0&&now-okSince>700&&!done.has(si)){done.add(si);$("say").textContent=`Saite ${label(si)} stimmt`;pegState()}
+  }else{okSince=0;if(si>=0&&Math.abs(a)>8&&hist.length>8&&done.delete(si))pegState()}
+}
+const mean=()=>hist.length?hist.reduce((s,h)=>s+h.c,0)/hist.length:0;
+const label=i=>{const n=name(strings()[i]);return i===5?n.toLowerCase():n};
+
+function pegState(){pegEls.forEach((p,i)=>{
+  p.classList.toggle("active",i===active||i===locked);p.classList.toggle("locked",i===locked);p.classList.toggle("done",done.has(i));
+  p.setAttribute("aria-pressed",i===locked);p.setAttribute("aria-label",`Saite ${6-i}, ${label(i)}${done.has(i)?", gestimmt":""}`);
+})}
+function labels(){
+  pegEls.forEach((p,i)=>p.querySelector("text").textContent=label(i));
+  wn.forEach((w,i)=>w.textContent=NAMES[cfg.names][i]);
+  noteName=-1;pegState();
+}
+
+/* ---------- Anzeige ---------- */
+const calm=matchMedia("(prefers-reduced-motion: reduce)");
+let prev=performance.now(),nextDetect=0,pegKey="";
+function frame(now){
+  const dt=Math.min(.1,(now-prev)/1000);prev=now;
+  if(running&&now>=nextDetect){
+    nextDetect=now+38;analyser.getFloatTimeDomainData(buf);
+    if(now>muteUntil){const r=detect(buf,ctx.sampleRate);level=Math.max(r.rms||0,level*.9);if(r.f)reading(r.f,now)}
+  }
+  const fresh=last!==null&&now-lastT<900, ease=k=>1-Math.exp(-dt*k);
+  live+=((fresh?1:0)-live)*ease(fresh?14:4);
+  const cents=last!==null?(last-target)*100:0, avg=mean();
+  if(last!==null){let d=(last*30-wheel)%360;if(d>180)d-=360;if(d<-180)d+=360;wheel+=d*ease(11)}
+  needle+=((fresh?Math.max(-54,Math.min(54,cents)):0)-needle)*ease(fresh?13:4);
+  if(hist.length)avgPos+=(avg-avgPos)*ease(9);
+  $("wheel").setAttribute("transform",`rotate(${(-wheel).toFixed(2)} ${CX} ${CY})`);
+  $("needle").setAttribute("transform",`rotate(${(needle/50*NA).toFixed(2)} ${CX} ${NY})`);
+  $("needle").setAttribute("opacity",(.4+.6*live).toFixed(2));
+  const good=last!==null&&Math.abs(avg)<=OK&&Math.abs(cents)<=OK+2;
+  $("haloC").setAttribute("opacity",(good?live:0).toFixed(2));
+  $("needleP").setAttribute("fill",fresh?(good?"#8df2c3":"#ffb25e"):"#fff6dc");
+  $("avgM").setAttribute("transform",`translate(${avgX(avgPos).toFixed(1)} 990)`);
+  $("avgM").setAttribute("opacity",hist.length?(.55+.45*live).toFixed(2):".35");
+  $("avgP").setAttribute("fill",hist.length&&good?"#8df2c3":"#fff6dc");
+  for(let i=0;i<DOTS;i++){const h=hist[hist.length-1-i*2];
+    if(h){dots[i].setAttribute("cx",avgX(h.c).toFixed(1));dots[i].setAttribute("opacity",((1-i/DOTS)*.75*(.3+.7*live)).toFixed(2))}else dots[i].setAttribute("opacity",0)}
+
+  if(target!==null&&noteName!==target){noteName=target;
+    $("note").innerHTML=`${name(target)}<tspan font-size="30" dy="6">${Math.floor(target/12)-1}</tspan>`;
+    wn.forEach((w,i)=>w.classList.toggle("target",i===target%12))}
+  if(target===null&&noteName!==null){noteName=null;$("note").textContent=running?"·":"";wn.forEach(w=>w.classList.remove("target"))}
+  $("note").setAttribute("opacity",last===null?1:(.55+.45*live).toFixed(2));
+
+  // Texte nur gelegentlich ändern, damit sie lesbar bleiben
+  if(!(frame.n=(frame.n||0)+1)||frame.n%8===0){
+    T("hz",last!==null?freq(last).toFixed(1).replace(".",",")+" Hz":"");
+    if(last===null){
+      T("tip",running?(locked>=0?`Saite ${label(locked)} zupfen`:"Eine Saite zupfen"):"");T("avgT","");
+    }else{
+      const lim=stable==="ok"?OK+1.5:OK, st=Math.abs(avg)<=lim?"ok":avg<0?"low":"high";stable=st;
+      const far=Math.abs(avg)>=100?(n=>`${n===1?"1 Halbton":n+" Halbtöne"} `)(Math.round(Math.abs(avg)/100)):"";
+      T("tip",st==="ok"?"✓ Stimmt":far?`${far}zu ${avg<0?"tief":"hoch"}`:st==="low"?"▲ Höher stimmen":"▼ Tiefer stimmen");
+      T("avgT",`Durchschnitt ${fmt(avg)} Cent`);
+    }
+  }
+  const key=active+"/"+locked; if(key!==pegKey){pegKey=key;pegState()}
+  for(let i=0;i<6;i++){
+    const amp=i===active&&fresh&&!calm.matches?Math.min(9,level*70+1):0, el=strEls[i];
+    if(amp||el.moving){el.moving=amp>0;drawString(i,amp*Math.sin(now*.09));el[0].setAttribute("stroke-width",(amp*1.6+4).toFixed(1));el[0].setAttribute("opacity",amp?.3:0)}
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- Mikrofon und Referenzton ---------- */
+function audio(){ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();if(ctx.state!=="running")ctx.resume();return ctx}
+async function start(){
+  if(running||starting)return; $("msg").textContent="";
+  if(!navigator.mediaDevices?.getUserMedia){$("msg").textContent="Der Browser gibt das Mikrofon hier nicht frei. Öffne die Datei am Computer in Chrome, Edge oder Firefox oder lade sie auf eine https-Adresse.";return}
+  starting=true;
+  try{
+    const c=audio();
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const src=c.createMediaStreamSource(stream),hp=c.createBiquadFilter(),lp=c.createBiquadFilter();
+    hp.type="highpass";hp.frequency.value=55;lp.type="lowpass";lp.frequency.value=1800;
+    analyser=c.createAnalyser();analyser.fftSize=c.sampleRate>50000?8192:4096;buf=new Float32Array(analyser.fftSize);
+    src.connect(hp).connect(lp).connect(analyser);
+    stream.getAudioTracks()[0].onended=()=>{stop();$("msg").textContent="Das Mikrofon wurde getrennt. Bitte neu starten."};
+    clearReading();running=true;ui();
+    try{wake=await navigator.wakeLock?.request("screen")}catch(e){}
+  }catch(e){
+    $("msg").textContent=e.name==="NotAllowedError"?"Das Mikrofon ist blockiert. Erlaube es in der Adressleiste des Browsers und starte erneut."
+      :e.name==="NotFoundError"?"Kein Mikrofon gefunden. Schließe eines an und starte erneut."
+      :"Das Mikrofon lässt sich nicht öffnen. Vielleicht benutzt es gerade ein anderes Programm.";
+  }finally{starting=false}
+}
+function stop(){running=false;stream?.getTracks().forEach(t=>t.stop());wake?.release?.().catch(()=>{});wake=null;clearReading();ui()}
+function ui(){$("mic").textContent=running?"Mikrofon aus":"Mikrofon starten";$("mic").classList.toggle("on",running);$("hole").hidden=running;noteName=-1}
+
+let playing=null;
+function pluck(m){                       // Karplus-Strong: gezupfte Saite, exakt gestimmt durch Resampling
+  const c=audio(),sr=c.sampleRate,per=Math.round(sr/freq(m)),len=Math.floor(sr*2.6),b=c.createBuffer(1,len,sr),d=b.getChannelData(0);
+  const ring=new Float32Array(per);let p=0;for(let i=0;i<per;i++){p=.5*p+.5*(Math.random()*2-1);ring[i]=p}
+  const avg=ring.reduce((a,x)=>a+x,0)/per; for(let i=0;i<per;i++)ring[i]-=avg;
+  for(let i=0,k=0;i<len;i++){const n=(k+1)%per;d[i]=ring[k]*1.1;ring[k]=.997*.5*(ring[k]+ring[n]);k=n}
+  const s=c.createBufferSource(),g=c.createGain();s.buffer=b;s.playbackRate.value=freq(m)*(per-.5)/sr;
+  g.gain.setValueAtTime(.8,c.currentTime);g.gain.setTargetAtTime(0,c.currentTime+1.7,.22);
+  try{playing?.stop()}catch(e){} playing=s;
+  s.connect(g).connect(c.destination);s.start();
+  muteUntil=performance.now()+2700;      // eigenen Ton nicht als Saite messen
+}
+
+/* ---------- Bedienung ---------- */
+$("tuning").innerHTML=Object.keys(TUNINGS).map(k=>`<option>${k}</option>`).join("");
+function sync(){
+  $("tuning").value=cfg.tuning;$("aOut").textContent=cfg.a4+" Hz";
+  for(const k of["mode","names"])for(const b of $(k).children)b.setAttribute("aria-pressed",b.dataset.v===cfg[k]);
+  labels();save();
+}
+function reset(){clearReading();done.clear();sync()}
+$("mic").onclick=()=>running?stop():start();
+$("hole").onclick=start;
+$("tone").onclick=()=>pluck(locked>=0?strings()[locked]:target??strings()[0]);
+$("tuning").onchange=e=>{cfg.tuning=e.target.value;reset()};
+$("mode").onclick=e=>{const v=e.target.dataset.v;if(v){cfg.mode=v;locked=-1;clearReading();sync()}};
+$("names").onclick=e=>{const v=e.target.dataset.v;if(v){cfg.names=v;sync()}};
+const a4=d=>{cfg.a4=Math.max(415,Math.min(466,cfg.a4+d));reset()};
+$("aDown").onclick=()=>a4(-1);$("aUp").onclick=()=>a4(1);
+pegEls.forEach((p,i)=>{
+  const pick=()=>{locked=locked===i?-1:i;if(locked>=0&&cfg.mode!=="auto")cfg.mode="auto";clearReading();sync()};
+  p.onclick=pick;p.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick()}};
+});
+document.addEventListener("visibilitychange",async()=>{if(!document.hidden&&running){ctx.resume();try{wake=await navigator.wakeLock?.request("screen")}catch(e){}}});
+sync();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

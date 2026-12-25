@@ -1,0 +1,6 @@
+{
+  "name": "Gitarren-Stimmgerät",
+  "description": "Präzises Online-Gitarren-Stimmgerät mit drehbarer Rosette, Nadelanzeige, 3-Sekunden-Durchschnitt, mehreren Stimmungen und gezupftem Referenzton.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
