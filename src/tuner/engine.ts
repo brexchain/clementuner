@@ -424,7 +424,7 @@ export const stringPath = (i: number, off: number): string => {
 };
 
 export const avgX = (c: number): number =>
-  CX + Math.sign(c) * Math.min(1, Math.abs(c) / 50) ** 0.6 * 156;
+  CX + Math.sign(c) * Math.min(1, Math.abs(c) / 50) ** 0.6 * 188;
 
 export const needlePoint = (r: number, c: number): [number, number] => {
   const a = (((c / 50) * NA) * Math.PI) / 180;

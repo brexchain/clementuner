@@ -31,7 +31,6 @@ import {
   TUNINGS,
   VIEW_MODE_OPTIONS,
   WINDOW,
-  avgX,
   detectPitch,
   fmtCents,
   freqOf,
@@ -54,6 +53,7 @@ import {
 import { LiveGuitarSvg, StillGuitarSvg } from './tuner/GuitarSvg';
 import { MetronomeTab } from './components/MetronomeTab';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { HorizontalWheelTuner, type HorizontalWheelRefs } from './components/HorizontalWheelTuner';
 
 type AppTab = 'guitar' | 'metronome' | 'settings';
 
@@ -115,19 +115,36 @@ export default function App() {
   const noteMainRef = useRef<SVGTSpanElement | null>(null);
   const noteOctRef = useRef<SVGTSpanElement | null>(null);
   const hzRef = useRef<SVGTextElement | null>(null);
-  const dotsRef = useRef<SVGGElement | null>(null);
-  const avgMRef = useRef<SVGGElement | null>(null);
-  const avgPRef = useRef<SVGPathElement | null>(null);
-  const tipRef = useRef<SVGTextElement | null>(null);
-  const avgTRef = useRef<SVGTextElement | null>(null);
   const sayRef = useRef<HTMLDivElement | null>(null);
 
-  // Kompakte Live-Anzeige für Ansichten ohne unteren Gitarrenkorpus (Schallloch, Saiten, Quer, Umgedreht)
-  const stripNoteRef = useRef<HTMLSpanElement | null>(null);
-  const stripHzRef = useRef<HTMLSpanElement | null>(null);
-  const stripTipRef = useRef<HTMLSpanElement | null>(null);
-  const stripAvgRef = useRef<HTMLDivElement | null>(null);
-  const stripMarkerRef = useRef<HTMLDivElement | null>(null);
+  // Refs für das horizontale 3-Ton-Stimmrad & die Bandskala direkt unter der Gitarre
+  const wheelBoxRef = useRef<HTMLDivElement | null>(null);
+  const wheelNoteTrackRef = useRef<HTMLDivElement | null>(null);
+  const wheelPrevNoteRef = useRef<HTMLSpanElement | null>(null);
+  const wheelCurrNoteMainRef = useRef<HTMLSpanElement | null>(null);
+  const wheelNextNoteRef = useRef<HTMLSpanElement | null>(null);
+  const wheelCurrNoteWrapRef = useRef<HTMLDivElement | null>(null);
+  const wheelRulerTrackRef = useRef<HTMLDivElement | null>(null);
+  const wheelCursorRef = useRef<HTMLDivElement | null>(null);
+  const wheelAvgDiamondRef = useRef<HTMLDivElement | null>(null);
+  const wheelDotsLayerRef = useRef<HTMLDivElement | null>(null);
+  const wheelTipRef = useRef<HTMLSpanElement | null>(null);
+  const wheelCentsRef = useRef<HTMLSpanElement | null>(null);
+
+  const wheelRefs: HorizontalWheelRefs = {
+    boxRef: wheelBoxRef,
+    noteTrackRef: wheelNoteTrackRef,
+    prevNoteRef: wheelPrevNoteRef,
+    currNoteMainRef: wheelCurrNoteMainRef,
+    nextNoteRef: wheelNextNoteRef,
+    currNoteWrapRef: wheelCurrNoteWrapRef,
+    rulerTrackRef: wheelRulerTrackRef,
+    cursorRef: wheelCursorRef,
+    avgDiamondRef: wheelAvgDiamondRef,
+    dotsLayerRef: wheelDotsLayerRef,
+    tipRef: wheelTipRef,
+    centsRef: wheelCentsRef,
+  };
 
   const rtRef = useRef<TunerRuntime>({
     cfg,
@@ -384,7 +401,6 @@ export default function App() {
       Array.from(g.children),
     );
     const wnEls = Array.from(svg.querySelectorAll<SVGTextElement>('.wn'));
-    const dots = dotsRef.current ? Array.from(dotsRef.current.children) : [];
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     const drawString = (i: number, off: number) => {
@@ -501,13 +517,25 @@ export default function App() {
       if (rt.hist.length) rt.avgPos += (avg - rt.avgPos) * ease(9);
 
       const good = rt.last !== null && Math.abs(avg) <= OK && Math.abs(cents) <= OK + 2;
+      const inTuneColor = rt.cfg.stageMode ? '#5efcb8' : '#8df2c3';
+      const lowColor = rt.cfg.stageMode ? '#52c4ff' : '#6cc8ff';
+      const highColor = rt.cfg.stageMode ? '#ff7e5c' : '#ff8b6b';
       const statusColor = fresh
         ? good
-          ? rt.cfg.stageMode
-            ? '#5efcb8'
-            : '#8df2c3'
-          : '#ffb25e'
+          ? inTuneColor
+          : cents < 0
+            ? lowColor
+            : highColor
         : '#fff6dc';
+
+      const avgColor =
+        rt.hist.length > 0
+          ? Math.abs(avg) <= OK
+            ? inTuneColor
+            : avg < 0
+              ? lowColor
+              : highColor
+          : '#fff6dc';
 
       wheelRef.current?.setAttribute('transform', `rotate(${(-rt.wheel).toFixed(2)} ${CX} ${CY})`);
 
@@ -521,7 +549,7 @@ export default function App() {
           'transform',
           `rotate(${rt.strobeAngle.toFixed(2)} ${CX} ${CY})`,
         );
-        strobeRef.current.setAttribute('opacity', fresh ? (good ? '.98' : '.78') : '.22');
+        strobeRef.current.setAttribute('opacity', fresh ? (good ? '.98' : '.82') : '.22');
         strobeRef.current.style.color = statusColor;
       }
 
@@ -533,50 +561,83 @@ export default function App() {
 
       haloRef.current?.setAttribute('opacity', (good ? rt.live : 0).toFixed(2));
       needlePathRef.current?.setAttribute('fill', statusColor);
-      avgMRef.current?.setAttribute('transform', `translate(${avgX(rt.avgPos).toFixed(1)} 990)`);
-      avgMRef.current?.setAttribute(
-        'opacity',
-        rt.hist.length ? (0.55 + 0.45 * rt.live).toFixed(2) : '.35',
-      );
-      avgPRef.current?.setAttribute(
-        'fill',
-        rt.hist.length && good ? (rt.cfg.stageMode ? '#5efcb8' : '#8df2c3') : '#fff6dc',
-      );
+      noteRef.current?.setAttribute('fill', fresh && good ? inTuneColor : '#fff6dc');
 
-      if (stripMarkerRef.current) {
-        const pct = 50 + Math.max(-50, Math.min(50, rt.needle)) * 0.94;
-        stripMarkerRef.current.style.left = `${pct.toFixed(1)}%`;
-        stripMarkerRef.current.style.backgroundColor = statusColor;
+      // Horizontales 3-Ton-Stimmrad & Bandskala direkt unter der Gitarre (60fps via Refs)
+      const displayShift = fresh ? Math.max(-55, Math.min(55, rt.needle)) : 0;
+      if (wheelRulerTrackRef.current) {
+        // Track deckt -100..+100 ct (200% Breite); -0.5% pro Cent zentriert den aktuellen Wert unter dem Zeiger
+        wheelRulerTrackRef.current.style.transform = `translate3d(${(-displayShift * 0.5).toFixed(2)}%, 0, 0)`;
+      }
+      if (wheelNoteTrackRef.current) {
+        wheelNoteTrackRef.current.style.transform = `translate3d(${(-displayShift * 0.42).toFixed(2)}%, 0, 0)`;
+      }
+      if (wheelCursorRef.current) {
+        wheelCursorRef.current.style.color = statusColor;
+      }
+      if (wheelBoxRef.current) {
+        wheelBoxRef.current.style.borderColor = fresh
+          ? good
+            ? inTuneColor
+            : avgColor
+          : 'rgba(224,185,111,0.36)';
+        wheelBoxRef.current.style.boxShadow =
+          fresh && good
+            ? `0 12px 30px rgba(0,0,0,.45), 0 0 22px rgba(94,252,184,.28), inset 0 1px 0 rgba(255,246,220,.1)`
+            : '0 12px 28px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,246,220,.08)';
+      }
+      if (wheelCurrNoteWrapRef.current) {
+        wheelCurrNoteWrapRef.current.style.color = fresh && good ? inTuneColor : fresh ? statusColor : 'var(--ivory)';
+        wheelCurrNoteWrapRef.current.style.textShadow =
+          fresh && good ? `0 0 14px ${inTuneColor}` : 'none';
+      }
+      if (wheelAvgDiamondRef.current) {
+        const clampedAvg = Math.max(-60, Math.min(60, rt.avgPos));
+        wheelAvgDiamondRef.current.style.left = `${(50 + clampedAvg * 0.5).toFixed(2)}%`;
+        wheelAvgDiamondRef.current.style.backgroundColor = avgColor;
+        wheelAvgDiamondRef.current.style.opacity = rt.hist.length
+          ? (0.55 + 0.45 * rt.live).toFixed(2)
+          : '0';
       }
 
-      for (let i = 0; i < DOTS; i++) {
-        const h = rt.hist[rt.hist.length - 1 - i * 2];
-        const dot = dots[i];
-        if (!dot) continue;
-        if (h) {
-          dot.setAttribute('cx', avgX(h.c).toFixed(1));
-          dot.setAttribute('opacity', ((1 - i / DOTS) * 0.75 * (0.3 + 0.7 * rt.live)).toFixed(2));
-        } else {
-          dot.setAttribute('opacity', '0');
+      const wheelDots = wheelDotsLayerRef.current?.children;
+      if (wheelDots) {
+        for (let i = 0; i < DOTS; i++) {
+          const h = rt.hist[rt.hist.length - 1 - i * 2];
+          const dot = wheelDots[i] as HTMLElement | undefined;
+          if (!dot) continue;
+          if (h) {
+            const ch = Math.max(-60, Math.min(60, h.c));
+            dot.style.left = `${(50 + ch * 0.5).toFixed(2)}%`;
+            dot.style.backgroundColor =
+              Math.abs(h.c) <= OK ? inTuneColor : h.c < 0 ? lowColor : highColor;
+            dot.style.opacity = ((1 - i / DOTS) * 0.72 * (0.35 + 0.65 * rt.live)).toFixed(2);
+          } else {
+            dot.style.opacity = '0';
+          }
         }
       }
 
-      if (rt.target !== null && rt.noteName !== rt.target) {
-        rt.noteName = rt.target;
-        const noteStr = noteNameOf(rt.target, rt.cfg.names);
-        const octStr = String(Math.floor(rt.target / 12) - 1);
-        setText(noteMainRef.current, noteStr);
-        setText(noteOctRef.current, octStr);
-        setText(stripNoteRef.current, `${noteStr}${octStr}`);
-        const mod = ((rt.target % 12) + 12) % 12;
-        wnEls.forEach((w, i) => w.classList.toggle('target', i === mod));
-      }
-      if (rt.target === null && rt.noteName !== null) {
-        rt.noteName = null;
-        setText(noteMainRef.current, rt.running ? '·' : '');
-        setText(noteOctRef.current, '');
-        setText(stripNoteRef.current, rt.running ? '·' : '—');
-        wnEls.forEach((w) => w.classList.remove('target'));
+      const wheelTargetMidi =
+        rt.target !== null
+          ? rt.target
+          : rt.locked >= 0
+            ? TUNINGS[rt.cfg.tuning][rt.locked]
+            : TUNINGS[rt.cfg.tuning][0];
+      const cacheKey = rt.target !== null ? wheelTargetMidi : -2 - wheelTargetMidi;
+      if (rt.noteName !== cacheKey) {
+        rt.noteName = cacheKey;
+        const prevStr = noteNameOf(wheelTargetMidi - 1, rt.cfg.names);
+        const noteStr = noteNameOf(wheelTargetMidi, rt.cfg.names);
+        const nextStr = noteNameOf(wheelTargetMidi + 1, rt.cfg.names);
+        const octStr = String(Math.floor(wheelTargetMidi / 12) - 1);
+        setText(noteMainRef.current, rt.target !== null ? noteStr : rt.running ? '·' : '');
+        setText(noteOctRef.current, rt.target !== null ? octStr : '');
+        setText(wheelPrevNoteRef.current, prevStr);
+        setText(wheelCurrNoteMainRef.current, noteStr);
+        setText(wheelNextNoteRef.current, nextStr);
+        const mod = ((wheelTargetMidi % 12) + 12) % 12;
+        wnEls.forEach((w, i) => w.classList.toggle('target', rt.target !== null && i === mod));
       }
       noteRef.current?.setAttribute(
         'opacity',
@@ -588,38 +649,37 @@ export default function App() {
         const hzStr =
           rt.last !== null ? freqOf(rt.last, rt.cfg.a4).toFixed(1).replace('.', ',') + ' Hz' : '';
         setText(hzRef.current, hzStr);
-        setText(stripHzRef.current, hzStr);
         if (rt.last === null) {
           const tipStr = rt.running
             ? rt.locked >= 0
-              ? `Saite ${stringLabel(rt.cfg, rt.locked)} zupfen`
-              : 'Eine Saite zupfen'
-            : '';
-          setText(tipRef.current, tipStr);
-          setText(stripTipRef.current, tipStr || 'Bereit zum Stimmen');
-          setText(avgTRef.current, '');
-          setText(stripAvgRef.current, '');
+              ? `Saite ${stringLabel(rt.cfg, rt.locked)}`
+              : 'Zupfen'
+            : 'Bereit';
+          setText(wheelTipRef.current, tipStr);
+          if (wheelTipRef.current) wheelTipRef.current.style.color = 'var(--ivory)';
+          setText(wheelCentsRef.current, '0,0 ct');
+          if (wheelCentsRef.current) wheelCentsRef.current.style.color = 'var(--muted)';
         } else {
           const lim = rt.stable === 'ok' ? OK + 1.5 : OK;
           const st = Math.abs(avg) <= lim ? 'ok' : avg < 0 ? 'low' : 'high';
           rt.stable = st;
-          const far =
-            Math.abs(avg) >= 100
-              ? ((n) => `${n === 1 ? '1 Halbton' : `${n} Halbtöne`} `)(Math.round(Math.abs(avg) / 100))
-              : '';
+          const far = Math.abs(avg) >= 100;
           const tipStr =
             st === 'ok'
               ? '✓ Stimmt'
               : far
-                ? `${far}zu ${avg < 0 ? 'tief' : 'hoch'}`
+                ? avg < 0
+                  ? '▲ Tief'
+                  : '▼ Hoch'
                 : st === 'low'
-                  ? '▲ Höher stimmen'
-                  : '▼ Tiefer stimmen';
-          const avgStr = `Durchschnitt ${fmtCents(avg)} Cent`;
-          setText(tipRef.current, tipStr);
-          setText(stripTipRef.current, tipStr);
-          setText(avgTRef.current, avgStr);
-          setText(stripAvgRef.current, avgStr);
+                  ? '▲ Höher'
+                  : '▼ Tiefer';
+          const tipColor =
+            st === 'ok' ? inTuneColor : st === 'low' ? lowColor : highColor;
+          setText(wheelTipRef.current, tipStr);
+          if (wheelTipRef.current) wheelTipRef.current.style.color = tipColor;
+          setText(wheelCentsRef.current, `${fmtCents(avg)} ct`);
+          if (wheelCentsRef.current) wheelCentsRef.current.style.color = tipColor;
         }
       }
 
@@ -734,7 +794,6 @@ export default function App() {
   };
 
   const viewGeo = getViewGeometry(cfg.viewMode, cfg.orientation);
-  const showReadoutStrip = cfg.viewMode !== 'full' || cfg.orientation !== 'vertical';
   const finish = GUITAR_FINISHES[cfg.guitarColor];
   const typeLabel = GUITAR_TYPE_OPTIONS.find((t) => t.id === cfg.guitarType)?.label ?? 'Akustik';
   const allStringsTuned = doneCount === TUNINGS[cfg.tuning].length;
@@ -768,8 +827,8 @@ export default function App() {
                   <dd>Links heißt zu tief, rechts zu hoch, in der Mitte stimmt die Saite.</dd>
                 </div>
                 <div>
-                  <dt>Durchschnitt</dt>
-                  <dd>Der Steg mittelt die letzten drei Sekunden. Die Punkte sind Einzelmessungen.</dd>
+                  <dt>Stimmrad</dt>
+                  <dd>Das horizontale Band unter der Gitarre zeigt 3 Töne, den Cent-Verlauf und die 3-Sekunden-Mitte.</dd>
                 </div>
                 <div>
                   <dt>Wirbel</dt>
@@ -779,69 +838,68 @@ export default function App() {
             </div>
           )}
 
-          <div
-            className={`guitar view-${cfg.viewMode} orient-${cfg.orientation}`}
-            style={{ aspectRatio: viewGeo.aspectRatio }}
-          >
-            <StillGuitarSvg
-              guitarType={cfg.guitarType}
-              guitarColor={cfg.guitarColor}
-              viewMode={cfg.viewMode}
-              orientation={cfg.orientation}
-              handedness={cfg.handedness}
-            />
-            <LiveGuitarSvg
-              guitarType={cfg.guitarType}
-              guitarColor={cfg.guitarColor}
-              viewMode={cfg.viewMode}
-              orientation={cfg.orientation}
-              strobeMode={cfg.strobeMode}
-              svgRef={svgRef}
-              wheelRef={wheelRef}
-              strobeRef={strobeRef}
-              haloRef={haloRef}
-              needleRef={needleRef}
-              needlePathRef={needlePathRef}
-              noteRef={noteRef}
-              noteMainRef={noteMainRef}
-              noteOctRef={noteOctRef}
-              hzRef={hzRef}
-              dotsRef={dotsRef}
-              avgMRef={avgMRef}
-              avgPRef={avgPRef}
-              tipRef={tipRef}
-              avgTRef={avgTRef}
-              onPegSelect={handlePegSelect}
-            />
-            {viewGeo.holeStyle && (
-              <button
-                id="hole"
-                type="button"
-                hidden={running}
-                style={viewGeo.holeStyle}
-                onClick={() => void startMic()}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={1.7}
-                  strokeLinecap="round"
-                  aria-hidden="true"
+          {/* Gitarre + horizontales 3-Ton-Stimmrad immer direkt untereinander */}
+          <div className="flex flex-col items-center gap-3 w-full">
+            <div
+              className={`guitar view-${cfg.viewMode} orient-${cfg.orientation}`}
+              style={{ aspectRatio: viewGeo.aspectRatio }}
+            >
+              <StillGuitarSvg
+                guitarType={cfg.guitarType}
+                guitarColor={cfg.guitarColor}
+                viewMode={cfg.viewMode}
+                orientation={cfg.orientation}
+                handedness={cfg.handedness}
+              />
+              <LiveGuitarSvg
+                guitarType={cfg.guitarType}
+                viewMode={cfg.viewMode}
+                orientation={cfg.orientation}
+                strobeMode={cfg.strobeMode}
+                svgRef={svgRef}
+                wheelRef={wheelRef}
+                strobeRef={strobeRef}
+                haloRef={haloRef}
+                needleRef={needleRef}
+                needlePathRef={needlePathRef}
+                noteRef={noteRef}
+                noteMainRef={noteMainRef}
+                noteOctRef={noteOctRef}
+                hzRef={hzRef}
+                onPegSelect={handlePegSelect}
+              />
+              {viewGeo.holeStyle && (
+                <button
+                  id="hole"
+                  type="button"
+                  hidden={running}
+                  style={viewGeo.holeStyle}
+                  onClick={() => void startMic()}
                 >
-                  <rect x={9} y={2.5} width={6} height={11.5} rx={3} />
-                  <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7" />
-                </svg>
-                <span>
-                  Stimmen
-                  <br />
-                  starten
-                </span>
-              </button>
-            )}
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.7}
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <rect x={9} y={2.5} width={6} height={11.5} rx={3} />
+                    <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7" />
+                  </svg>
+                  <span>
+                    Stimmen
+                    <br />
+                    starten
+                  </span>
+                </button>
+              )}
+            </div>
+
+            <HorizontalWheelTuner refs={wheelRefs} dotCount={DOTS} />
           </div>
 
-          <div className="w-full max-w-[420px] lg:w-68 flex flex-col gap-3 items-center shrink-0">
+          <div className="w-full max-w-[440px] lg:w-68 flex flex-col gap-3 items-center shrink-0">
             {/* Abschluss-Hinweis wenn alle 6 Saiten gestimmt sind */}
             {allStringsTuned && (
               <div
@@ -852,23 +910,6 @@ export default function App() {
                 <span>Alle Saiten gestimmt!</span>
               </div>
             )}
-
-            {/* Kompakte Live-Anzeige für Ansichten ohne unteren Gitarrenkorpus */}
-            <div className={showReadoutStrip ? 'readout-strip' : 'hidden'}>
-              <div className="readout-top">
-                <span ref={stripNoteRef} className="readout-note">
-                  {running ? '·' : '—'}
-                </span>
-                <span ref={stripTipRef} className="readout-tip">
-                  Bereit zum Stimmen
-                </span>
-                <span ref={stripHzRef} className="readout-hz" />
-              </div>
-              <div className="readout-meter">
-                <div ref={stripMarkerRef} className="readout-marker" style={{ left: '50%' }} />
-              </div>
-              <div ref={stripAvgRef} className="readout-avg" />
-            </div>
 
             <div className="seg actions w-full">
               <button
@@ -1218,8 +1259,8 @@ export default function App() {
                   <dd>Links heißt zu tief, rechts zu hoch, in der Mitte stimmt die Saite.</dd>
                 </div>
                 <div>
-                  <dt>Durchschnitt</dt>
-                  <dd>Der Steg mittelt die letzten drei Sekunden. Die Punkte sind Einzelmessungen.</dd>
+                  <dt>Stimmrad</dt>
+                  <dd>Das horizontale Band unter der Gitarre zeigt 3 Töne, den Cent-Verlauf und die 3-Sekunden-Mitte.</dd>
                 </div>
                 <div>
                   <dt>Wirbel</dt>

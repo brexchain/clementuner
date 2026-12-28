@@ -19,18 +19,22 @@ body.stage-mode #needle{filter:drop-shadow(0 0 10px rgba(94,252,184,.45))}
 body.stage-mode #strobe{filter:drop-shadow(0 0 6px currentColor)}
 body.stage-mode .tabbar{background:rgba(0,0,0,.94);border-top-color:rgba(255,255,255,.16)}
 body.stage-mode .settings-group,
-body.stage-mode .readout-strip{background:rgba(12,12,14,.88);border-color:rgba(255,255,255,.18)}
+body.stage-mode .wheel-tuner{background:rgba(8,8,10,.95);border-color:rgba(255,255,255,.2)}
+body.stage-mode .wheel-fade-left{background:linear-gradient(90deg,rgba(8,8,10,.98) 0%,rgba(8,8,10,.86) 55%,rgba(8,8,10,0) 100%)}
+body.stage-mode .wheel-fade-right{background:linear-gradient(270deg,rgba(8,8,10,.98) 0%,rgba(8,8,10,.86) 55%,rgba(8,8,10,0) 100%)}
+body.stage-mode .wheel-ruler-viewport{background:rgba(0,0,0,.92)}
+body.stage-mode .wheel-notes-viewport{background:linear-gradient(180deg,rgba(24,26,28,.45) 0%,rgba(0,0,0,.9) 55%,rgba(14,16,18,.5) 100%)}
 body.stage-mode .metro-dial{background:radial-gradient(circle at 50% 42%,#16181a,#000 72%);border-color:#f4c76b}
 
-/* Gitarren-Container – passt sich Ansicht & Ausrichtung nahtlos an */
+/* Gitarren-Container – steht klar im Vordergrund */
 .guitar{position:relative;margin:0 auto;max-width:100%}
 .guitar.view-full.orient-vertical,
-.guitar.view-full.orient-flipped{--h:min(calc(100dvh - 188px),calc((100vw - 28px)*1.716));height:var(--h);max-height:820px;min-height:360px;aspect-ratio:740/1270}
-.guitar.view-full.orient-horizontal{width:min(100%,760px,calc((100dvh - 230px)*1.716));aspect-ratio:1270/740}
-.guitar.view-soundhole{width:min(100%,460px,calc(100dvh - 260px));min-width:260px;aspect-ratio:1/1}
+.guitar.view-full.orient-flipped{--h:min(calc(100dvh - 220px),calc((100vw - 24px)*1.716));height:var(--h);max-height:820px;min-height:360px;aspect-ratio:740/1270}
+.guitar.view-full.orient-horizontal{width:min(100%,780px,calc((100dvh - 250px)*1.716));aspect-ratio:1270/740}
+.guitar.view-soundhole{width:min(100%,460px,calc(100dvh - 270px));min-width:250px;aspect-ratio:1/1}
 .guitar.view-strings.orient-vertical,
-.guitar.view-strings.orient-flipped{width:min(100%,460px,calc((100dvh - 260px)*1.018));min-width:260px;aspect-ratio:570/560}
-.guitar.view-strings.orient-horizontal{width:min(100%,460px,calc((100dvh - 260px)*0.982));min-width:260px;aspect-ratio:560/570}
+.guitar.view-strings.orient-flipped{width:min(100%,460px,calc((100dvh - 270px)*1.018));min-width:250px;aspect-ratio:570/560}
+.guitar.view-strings.orient-horizontal{width:min(100%,460px,calc((100dvh - 270px)*0.982));min-width:250px;aspect-ratio:560/570}
 
 .guitar svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block}
 #still{filter:drop-shadow(0 14px 18px rgba(0,0,0,.5));transition:opacity .25s ease,filter .25s ease}
@@ -100,16 +104,108 @@ button:hover,select:hover{border-color:var(--brass)}
 .type-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:10px 6px;min-height:56px;border-radius:12px;font-size:14px}
 .type-btn[aria-pressed=true]{background:var(--ivory);color:#17342e;border-color:var(--ivory);font-weight:600}
 
-/* Kompakte Live-Anzeige für Schallloch / Saiten / Querformat */
-.readout-strip{width:100%;max-width:420px;padding:12px 16px;border-radius:14px;border:1px solid rgba(246,236,214,.18);background:rgba(4,18,15,.48);display:grid;gap:8px}
-.readout-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.readout-note{font-size:28px;font-weight:600;line-height:1;color:var(--ivory);min-width:48px}
-.readout-tip{font-size:17px;font-weight:600;color:var(--ivory);text-align:center;flex:1}
-.readout-hz{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:68px;text-align:right}
-.readout-meter{position:relative;height:6px;border-radius:999px;background:rgba(246,236,214,.14);overflow:hidden}
-.readout-meter::before{content:"";position:absolute;left:47%;width:6%;top:0;bottom:0;background:rgba(141,242,195,.35)}
-.readout-marker{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;background:var(--ivory);transform:translate(-50%,-50%);transition:background-color .15s}
-.readout-avg{font-size:13px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+/* Ultra-schmales horizontales 3-Ton-Stimmrad direkt unter der Gitarre */
+.wheel-tuner{
+  width:100%;max-width:420px;
+  border-radius:14px;
+  border:1px solid rgba(224,185,111,.34);
+  background:rgba(7,21,18,.84);
+  box-shadow:0 8px 20px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,246,220,.07);
+  overflow:hidden;
+  transition:border-color .18s ease,box-shadow .18s ease;
+}
+
+.wheel-notes-viewport{
+  position:relative;height:30px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(255,246,220,.04) 0%,rgba(4,12,10,.6) 55%,rgba(0,0,0,.35) 100%);
+  border-bottom:1px solid rgba(246,236,214,.09);
+}
+.wheel-notes-track{
+  position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;
+  will-change:transform;
+}
+.wheel-note-slot{
+  display:flex;align-items:center;justify-content:center;
+  user-select:none;line-height:1;
+}
+.wheel-note-side{
+  font-size:13.5px;font-weight:500;color:rgba(217,203,176,.5);
+  letter-spacing:.02em;
+}
+.wheel-note-center{
+  font-size:20px;font-weight:700;color:var(--ivory);letter-spacing:.02em;
+  transition:color .12s ease,text-shadow .12s ease;
+}
+
+.wheel-ruler-viewport{
+  position:relative;height:28px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(0,0,0,.55) 0%,rgba(6,18,15,.85) 100%);
+}
+.wheel-ruler-track{
+  position:absolute;top:0;bottom:0;left:-50%;width:200%;
+  will-change:transform;
+}
+.wheel-zero-zone{
+  position:absolute;left:48.5%;width:3%;top:0;bottom:0;
+  background:linear-gradient(180deg,rgba(141,242,195,.26) 0%,rgba(141,242,195,.08) 100%);
+  border-left:1px solid rgba(141,242,195,.25);
+  border-right:1px solid rgba(141,242,195,.25);
+}
+.wheel-tick-wrap{
+  position:absolute;top:0;bottom:0;transform:translateX(-50%);
+  display:flex;align-items:center;
+}
+.wheel-tick{width:1.25px;border-radius:1px;background:rgba(217,203,176,.42)}
+.wheel-tick.tick-minor{height:7px;opacity:.45}
+.wheel-tick.tick-mid{height:12px;width:1.5px;opacity:.72}
+.wheel-tick.tick-major{height:16px;width:2px}
+.wheel-tick.tick-zero{height:22px;width:3px;background:var(--tune);box-shadow:0 0 8px rgba(141,242,195,.65)}
+.wheel-tick-wrap.is-low .wheel-tick.tick-major{background:rgba(108,200,255,.85)}
+.wheel-tick-wrap.is-high .wheel-tick.tick-major{background:rgba(255,139,107,.85)}
+
+.wheel-dots-layer{position:absolute;inset:0;pointer-events:none}
+.wheel-dot{
+  position:absolute;top:50%;width:4px;height:4px;border-radius:50%;
+  transform:translate(-50%,-50%);pointer-events:none;
+}
+.wheel-avg-diamond{
+  position:absolute;top:50%;width:8px;height:8px;
+  transform:translate(-50%,-50%) rotate(45deg);
+  border:1.5px solid #06120f;border-radius:1.5px;
+  background:var(--ivory);
+  box-shadow:0 1px 3px rgba(0,0,0,.65);
+  z-index:2;pointer-events:none;
+}
+
+.wheel-cursor{
+  position:absolute;left:50%;top:0;bottom:0;transform:translateX(-50%);
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+  pointer-events:none;z-index:4;color:var(--ivory);
+}
+.wheel-cursor-line{
+  flex:1;width:2.5px;border-radius:2px;
+  background:currentColor;
+  box-shadow:0 0 8px currentColor;
+}
+.wheel-cursor-tri{
+  width:0;height:0;
+  border-left:4px solid transparent;border-right:4px solid transparent;
+}
+.wheel-cursor-tri.top{border-top:5px solid currentColor}
+.wheel-cursor-tri.bottom{border-bottom:5px solid currentColor}
+
+.wheel-fade{position:absolute;top:0;bottom:0;width:24%;pointer-events:none;z-index:3}
+.wheel-fade-strong{width:28%}
+.wheel-fade-left{left:0;background:linear-gradient(90deg,rgba(7,21,18,.98) 0%,rgba(7,21,18,.82) 55%,rgba(7,21,18,0) 100%)}
+.wheel-fade-right{right:0;background:linear-gradient(270deg,rgba(7,21,18,.98) 0%,rgba(7,21,18,.82) 55%,rgba(7,21,18,0) 100%)}
+
+.wheel-badge{
+  position:absolute;top:50%;transform:translateY(-50%);z-index:5;
+  font-size:12px;font-weight:700;line-height:1;letter-spacing:.01em;
+  font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;
+}
+.wheel-badge-left{left:10px;color:var(--ivory)}
+.wheel-badge-right{right:10px;color:var(--muted)}
 
 /* Kompakte Aktionsleiste unter der Gitarre (Stage-Toggle / Reset) */
 .chip-btn{min-height:32px;padding:0 11px;border-radius:999px;font-size:12.5px;display:inline-flex;align-items:center;gap:5px;border-color:rgba(246,236,214,.18);background:rgba(4,18,15,.38);color:var(--muted)}
@@ -171,7 +267,7 @@ button:hover,select:hover{border-color:var(--brass)}
 
 @media(min-width:941px){
   .guitar.view-full.orient-vertical,
-  .guitar.view-full.orient-flipped{--h:min(calc(100dvh - 158px),800px);height:var(--h);aspect-ratio:740/1270}
+  .guitar.view-full.orient-flipped{--h:min(calc(100dvh - 215px),780px);height:var(--h);aspect-ratio:740/1270}
 }
 @media(max-width:520px){
   .seg button{font-size:13.5px;padding:0 6px}

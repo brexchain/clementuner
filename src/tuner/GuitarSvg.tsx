@@ -2,7 +2,6 @@ import { useMemo, type RefObject } from 'react';
 import {
   CX,
   CY,
-  DOTS,
   ELECTRIC_PICKGUARD,
   GUITAR_FINISHES,
   NR,
@@ -12,10 +11,8 @@ import {
   P,
   PEGS,
   SADDLE,
-  SCALE_MARKS,
   STRING_HI_WIDTHS,
   STRING_STROKE_WIDTHS,
-  avgX,
   bodyPathFor,
   bridgePathFor,
   createStillGeometry,
@@ -325,7 +322,6 @@ export function StillGuitarSvg({
 
 interface LiveGuitarSvgProps {
   guitarType: GuitarType;
-  guitarColor: GuitarColor;
   viewMode: ViewMode;
   orientation: Orientation;
   strobeMode: boolean;
@@ -339,17 +335,11 @@ interface LiveGuitarSvgProps {
   noteMainRef: RefObject<SVGTSpanElement | null>;
   noteOctRef: RefObject<SVGTSpanElement | null>;
   hzRef: RefObject<SVGTextElement | null>;
-  dotsRef: RefObject<SVGGElement | null>;
-  avgMRef: RefObject<SVGGElement | null>;
-  avgPRef: RefObject<SVGPathElement | null>;
-  tipRef: RefObject<SVGTextElement | null>;
-  avgTRef: RefObject<SVGTextElement | null>;
   onPegSelect: (index: number) => void;
 }
 
 export function LiveGuitarSvg({
   guitarType,
-  guitarColor,
   viewMode,
   orientation,
   strobeMode,
@@ -363,18 +353,11 @@ export function LiveGuitarSvg({
   noteMainRef,
   noteOctRef,
   hzRef,
-  dotsRef,
-  avgMRef,
-  avgPRef,
-  tipRef,
-  avgTRef,
   onPegSelect,
 }: LiveGuitarSvgProps) {
-  const finish = GUITAR_FINISHES[guitarColor];
   const viewGeo = getViewGeometry(viewMode, orientation);
   const isElectric = guitarType === 'electric';
   const isClassical = guitarType === 'classical';
-  const showBodyText = viewMode === 'full' && orientation === 'vertical';
 
   const staticParts = useMemo(() => {
     const ticks = Array.from({ length: 120 }, (_, i) => {
@@ -655,67 +638,6 @@ export function LiveGuitarSvg({
             </text>
             <text ref={hzRef} id="hz" x={CX} y={CY + 139} fontSize={23} fill="#d9cbb0" />
           </g>
-        </g>
-
-        {/* Durchschnittsskala am Steg (in der Vollansicht & Stegansicht) */}
-        <g style={{ display: viewMode === 'full' ? undefined : 'none' }}>
-          <path d={`M${CX - 156} 990H${CX + 156}`} stroke="#d9cbb0" strokeWidth={1.6} />
-          {SCALE_MARKS.map((c) => {
-            const x = avgX(c);
-            return (
-              <g key={c}>
-                <path
-                  d={`M${x} ${c ? 983 : 976}V${c ? 997 : 1003}`}
-                  stroke={c ? '#d9cbb0' : '#8df2c3'}
-                  strokeWidth={c ? 2.4 : 4}
-                />
-                {c !== 0 && (
-                  <text
-                    x={x}
-                    y={1018}
-                    fontSize={19}
-                    fill="#ecdfc4"
-                    transform={
-                      viewGeo.textCounterRotate !== 0
-                        ? `rotate(${viewGeo.textCounterRotate} ${x} 1012)`
-                        : undefined
-                    }
-                  >
-                    {`${c > 0 ? '+' : '−'}${Math.abs(c)}`}
-                  </text>
-                )}
-              </g>
-            );
-          })}
-          <g ref={dotsRef} id="dots">
-            {Array.from({ length: DOTS }, (_, idx) => (
-              <circle key={idx} r={4} cy={990} fill="#ffb25e" opacity={0} />
-            ))}
-          </g>
-          <g ref={avgMRef} id="avgM" opacity=".35">
-            <path
-              ref={avgPRef}
-              id="avgP"
-              d="M0 -19L9 0L0 19L-9 0Z"
-              fill="#fff6dc"
-              stroke="#1d0d07"
-              strokeWidth={2.5}
-            />
-          </g>
-        </g>
-
-        {/* Tipp- & Durchschnittstext direkt auf dem Gitarrenkorpus (Standardansicht) */}
-        <g style={{ display: showBodyText ? undefined : 'none' }}>
-          <text
-            ref={tipRef}
-            id="tip"
-            x={CX}
-            y={1107}
-            fontSize={42}
-            fontWeight={600}
-            fill={finish.tipColor}
-          />
-          <text ref={avgTRef} id="avgT" x={CX} y={1150} fontSize={29} fill={finish.tipColor} />
         </g>
       </g>
     </svg>
