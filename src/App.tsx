@@ -5,29 +5,57 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  CheckCircle2,
+  Mic,
+  Moon,
+  Music,
+  RotateCcw,
+  Sliders,
+  Sun,
+  Timer,
+  Volume2,
+} from 'lucide-react';
+import {
   CX,
   CY,
+  DEFAULT_CONFIG,
   DOTS,
+  GUITAR_FINISHES,
+  GUITAR_FINISH_LIST,
+  GUITAR_TYPE_OPTIONS,
   NA,
   NAMES,
   NY,
   OK,
+  ORIENTATION_OPTIONS,
   TUNINGS,
+  VIEW_MODE_OPTIONS,
   WINDOW,
   avgX,
   detectPitch,
   fmtCents,
   freqOf,
+  getViewGeometry,
   loadConfig,
   noteNameOf,
+  playInTuneChime,
   saveConfig,
   stringLabel,
   stringPath,
+  type GuitarColor,
+  type GuitarType,
+  type Handedness,
   type NameSystem,
+  type Orientation,
   type TunerConfig,
   type TuningMode,
+  type ViewMode,
 } from './tuner/engine';
 import { LiveGuitarSvg, StillGuitarSvg } from './tuner/GuitarSvg';
+import { MetronomeTab } from './components/MetronomeTab';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+
+type AppTab = 'guitar' | 'metronome' | 'settings';
 
 interface HistSample {
   t: number;
@@ -56,6 +84,7 @@ interface TunerRuntime {
   wake: WakeLockSentinel | null;
   playing: AudioBufferSourceNode | null;
   wheel: number;
+  strobeAngle: number;
   needle: number;
   avgPos: number;
   level: number;
@@ -73,9 +102,12 @@ export default function App() {
   const [cfg, setCfg] = useState<TunerConfig>(() => loadConfig());
   const [running, setRunning] = useState(false);
   const [msg, setMsg] = useState('');
+  const [activeTab, setActiveTab] = useState<AppTab>('guitar');
+  const [doneCount, setDoneCount] = useState(0);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const wheelRef = useRef<SVGGElement | null>(null);
+  const strobeRef = useRef<SVGGElement | null>(null);
   const haloRef = useRef<SVGCircleElement | null>(null);
   const needleRef = useRef<SVGGElement | null>(null);
   const needlePathRef = useRef<SVGPathElement | null>(null);
@@ -89,6 +121,13 @@ export default function App() {
   const tipRef = useRef<SVGTextElement | null>(null);
   const avgTRef = useRef<SVGTextElement | null>(null);
   const sayRef = useRef<HTMLDivElement | null>(null);
+
+  // Kompakte Live-Anzeige für Ansichten ohne unteren Gitarrenkorpus (Schallloch, Saiten, Quer, Umgedreht)
+  const stripNoteRef = useRef<HTMLSpanElement | null>(null);
+  const stripHzRef = useRef<HTMLSpanElement | null>(null);
+  const stripTipRef = useRef<HTMLSpanElement | null>(null);
+  const stripAvgRef = useRef<HTMLDivElement | null>(null);
+  const stripMarkerRef = useRef<HTMLDivElement | null>(null);
 
   const rtRef = useRef<TunerRuntime>({
     cfg,
@@ -112,6 +151,7 @@ export default function App() {
     wake: null,
     playing: null,
     wheel: 0,
+    strobeAngle: 0,
     needle: 0,
     avgPos: 0,
     level: 0,
@@ -122,6 +162,18 @@ export default function App() {
     frameCount: 0,
     movingStrings: [false, false, false, false, false, false],
   });
+
+  // Synchronize Stage Mode body class and browser theme-color meta tag
+  useEffect(() => {
+    document.body.classList.toggle('stage-mode', cfg.stageMode);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', cfg.stageMode ? '#000000' : '#10302b');
+    }
+    return () => {
+      document.body.classList.remove('stage-mode');
+    };
+  }, [cfg.stageMode]);
 
   const setText = (el: Element | null, v: string) => {
     if (el && el.textContent !== v) el.textContent = v;
@@ -322,7 +374,7 @@ export default function App() {
 
   useEffect(() => {
     updateLabels();
-  }, [updateLabels]);
+  }, [cfg.guitarType, cfg.names, cfg.tuning, cfg.viewMode, cfg.orientation, updateLabels]);
 
   useEffect(() => {
     const svg = svgRef.current;
@@ -388,12 +440,27 @@ export default function App() {
         rt.okSince = rt.okSince || now;
         if (si >= 0 && now - rt.okSince > 700 && !rt.done.has(si)) {
           rt.done.add(si);
-          if (sayRef.current) sayRef.current.textContent = `Saite ${stringLabel(rt.cfg, si)} stimmt`;
+          const allDone = rt.done.size === s.length;
+          setDoneCount(rt.done.size);
+          if (sayRef.current) {
+            sayRef.current.textContent = allDone
+              ? 'Alle Saiten sind gestimmt'
+              : `Saite ${stringLabel(rt.cfg, si)} stimmt`;
+          }
+          // Sanfter Bestätigungs-Ton (Chime) & optionales haptisches Feedback
+          if (rt.cfg.chimeEnabled && rt.ctx) {
+            playInTuneChime(rt.ctx, allDone);
+            rt.muteUntil = Math.max(rt.muteUntil, now + (allDone ? 1050 : 680));
+          }
+          if (rt.cfg.hapticsEnabled && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(allDone ? [28, 40, 28, 40, 45] : [20, 35, 16]);
+          }
           updatePegState();
         }
       } else {
         rt.okSince = 0;
         if (si >= 0 && Math.abs(a) > 8 && rt.hist.length > 8 && rt.done.delete(si)) {
+          setDoneCount(rt.done.size);
           updatePegState();
         }
       }
@@ -433,22 +500,54 @@ export default function App() {
       rt.needle += ((fresh ? Math.max(-54, Math.min(54, cents)) : 0) - rt.needle) * ease(fresh ? 13 : 4);
       if (rt.hist.length) rt.avgPos += (avg - rt.avgPos) * ease(9);
 
+      const good = rt.last !== null && Math.abs(avg) <= OK && Math.abs(cents) <= OK + 2;
+      const statusColor = fresh
+        ? good
+          ? rt.cfg.stageMode
+            ? '#5efcb8'
+            : '#8df2c3'
+          : '#ffb25e'
+        : '#fff6dc';
+
       wheelRef.current?.setAttribute('transform', `rotate(${(-rt.wheel).toFixed(2)} ${CX} ${CY})`);
+
+      // Präzisions-Strobe-Ring: dreht sich bei zu tief links, bei zu hoch rechts, steht im Sweetspot still
+      if (rt.cfg.strobeMode && strobeRef.current) {
+        if (fresh && !calm.matches && Math.abs(cents) > 0.6) {
+          const speedDegPerSec = Math.tanh(cents / 18) * 190;
+          rt.strobeAngle = (rt.strobeAngle + speedDegPerSec * dt) % 360;
+        }
+        strobeRef.current.setAttribute(
+          'transform',
+          `rotate(${rt.strobeAngle.toFixed(2)} ${CX} ${CY})`,
+        );
+        strobeRef.current.setAttribute('opacity', fresh ? (good ? '.98' : '.78') : '.22');
+        strobeRef.current.style.color = statusColor;
+      }
+
       needleRef.current?.setAttribute(
         'transform',
         `rotate(${((rt.needle / 50) * NA).toFixed(2)} ${CX} ${NY})`,
       );
       needleRef.current?.setAttribute('opacity', (0.4 + 0.6 * rt.live).toFixed(2));
 
-      const good = rt.last !== null && Math.abs(avg) <= OK && Math.abs(cents) <= OK + 2;
       haloRef.current?.setAttribute('opacity', (good ? rt.live : 0).toFixed(2));
-      needlePathRef.current?.setAttribute('fill', fresh ? (good ? '#8df2c3' : '#ffb25e') : '#fff6dc');
+      needlePathRef.current?.setAttribute('fill', statusColor);
       avgMRef.current?.setAttribute('transform', `translate(${avgX(rt.avgPos).toFixed(1)} 990)`);
       avgMRef.current?.setAttribute(
         'opacity',
         rt.hist.length ? (0.55 + 0.45 * rt.live).toFixed(2) : '.35',
       );
-      avgPRef.current?.setAttribute('fill', rt.hist.length && good ? '#8df2c3' : '#fff6dc');
+      avgPRef.current?.setAttribute(
+        'fill',
+        rt.hist.length && good ? (rt.cfg.stageMode ? '#5efcb8' : '#8df2c3') : '#fff6dc',
+      );
+
+      if (stripMarkerRef.current) {
+        const pct = 50 + Math.max(-50, Math.min(50, rt.needle)) * 0.94;
+        stripMarkerRef.current.style.left = `${pct.toFixed(1)}%`;
+        stripMarkerRef.current.style.backgroundColor = statusColor;
+      }
 
       for (let i = 0; i < DOTS; i++) {
         const h = rt.hist[rt.hist.length - 1 - i * 2];
@@ -464,8 +563,11 @@ export default function App() {
 
       if (rt.target !== null && rt.noteName !== rt.target) {
         rt.noteName = rt.target;
-        setText(noteMainRef.current, noteNameOf(rt.target, rt.cfg.names));
-        setText(noteOctRef.current, String(Math.floor(rt.target / 12) - 1));
+        const noteStr = noteNameOf(rt.target, rt.cfg.names);
+        const octStr = String(Math.floor(rt.target / 12) - 1);
+        setText(noteMainRef.current, noteStr);
+        setText(noteOctRef.current, octStr);
+        setText(stripNoteRef.current, `${noteStr}${octStr}`);
         const mod = ((rt.target % 12) + 12) % 12;
         wnEls.forEach((w, i) => w.classList.toggle('target', i === mod));
       }
@@ -473,6 +575,7 @@ export default function App() {
         rt.noteName = null;
         setText(noteMainRef.current, rt.running ? '·' : '');
         setText(noteOctRef.current, '');
+        setText(stripNoteRef.current, rt.running ? '·' : '—');
         wnEls.forEach((w) => w.classList.remove('target'));
       }
       noteRef.current?.setAttribute(
@@ -482,20 +585,20 @@ export default function App() {
 
       rt.frameCount += 1;
       if (rt.frameCount % 8 === 0) {
-        setText(
-          hzRef.current,
-          rt.last !== null ? freqOf(rt.last, rt.cfg.a4).toFixed(1).replace('.', ',') + ' Hz' : '',
-        );
+        const hzStr =
+          rt.last !== null ? freqOf(rt.last, rt.cfg.a4).toFixed(1).replace('.', ',') + ' Hz' : '';
+        setText(hzRef.current, hzStr);
+        setText(stripHzRef.current, hzStr);
         if (rt.last === null) {
-          setText(
-            tipRef.current,
-            rt.running
-              ? rt.locked >= 0
-                ? `Saite ${stringLabel(rt.cfg, rt.locked)} zupfen`
-                : 'Eine Saite zupfen'
-              : '',
-          );
+          const tipStr = rt.running
+            ? rt.locked >= 0
+              ? `Saite ${stringLabel(rt.cfg, rt.locked)} zupfen`
+              : 'Eine Saite zupfen'
+            : '';
+          setText(tipRef.current, tipStr);
+          setText(stripTipRef.current, tipStr || 'Bereit zum Stimmen');
           setText(avgTRef.current, '');
+          setText(stripAvgRef.current, '');
         } else {
           const lim = rt.stable === 'ok' ? OK + 1.5 : OK;
           const st = Math.abs(avg) <= lim ? 'ok' : avg < 0 ? 'low' : 'high';
@@ -504,17 +607,19 @@ export default function App() {
             Math.abs(avg) >= 100
               ? ((n) => `${n === 1 ? '1 Halbton' : `${n} Halbtöne`} `)(Math.round(Math.abs(avg) / 100))
               : '';
-          setText(
-            tipRef.current,
+          const tipStr =
             st === 'ok'
               ? '✓ Stimmt'
               : far
                 ? `${far}zu ${avg < 0 ? 'tief' : 'hoch'}`
                 : st === 'low'
                   ? '▲ Höher stimmen'
-                  : '▼ Tiefer stimmen',
-          );
-          setText(avgTRef.current, `Durchschnitt ${fmtCents(avg)} Cent`);
+                  : '▼ Tiefer stimmen';
+          const avgStr = `Durchschnitt ${fmtCents(avg)} Cent`;
+          setText(tipRef.current, tipStr);
+          setText(stripTipRef.current, tipStr);
+          setText(avgTRef.current, avgStr);
+          setText(stripAvgRef.current, avgStr);
         }
       }
 
@@ -576,7 +681,15 @@ export default function App() {
   const handleResetTuning = (next: TunerConfig) => {
     clearReading();
     rtRef.current.done.clear();
+    setDoneCount(0);
     applyConfig(next);
+  };
+
+  const handleResetDone = () => {
+    rtRef.current.done.clear();
+    rtRef.current.okSince = 0;
+    setDoneCount(0);
+    updatePegState();
   };
 
   const handleMode = (mode: TuningMode) => {
@@ -594,162 +707,588 @@ export default function App() {
     handleResetTuning({ ...rtRef.current.cfg, a4 });
   };
 
+  const handleResetAll = () => {
+    rtRef.current.locked = -1;
+    handleResetTuning({ ...DEFAULT_CONFIG });
+  };
+
   const handleTone = () => {
     const rt = rtRef.current;
     const s = TUNINGS[rt.cfg.tuning];
     pluckTone(rt.locked >= 0 ? s[rt.locked] : (rt.target ?? s[0]));
   };
 
+  const handleToggleChime = (enabled: boolean) => {
+    applyConfig({ ...rtRef.current.cfg, chimeEnabled: enabled });
+    if (enabled) {
+      const ctx = ensureAudio();
+      playInTuneChime(ctx, false);
+    }
+  };
+
+  const handleToggleHaptics = (enabled: boolean) => {
+    applyConfig({ ...rtRef.current.cfg, hapticsEnabled: enabled });
+    if (enabled && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(20);
+    }
+  };
+
+  const viewGeo = getViewGeometry(cfg.viewMode, cfg.orientation);
+  const showReadoutStrip = cfg.viewMode !== 'full' || cfg.orientation !== 'vertical';
+  const finish = GUITAR_FINISHES[cfg.guitarColor];
+  const typeLabel = GUITAR_TYPE_OPTIONS.find((t) => t.id === cfg.guitarType)?.label ?? 'Akustik';
+  const allStringsTuned = doneCount === TUNINGS[cfg.tuning].length;
+
   return (
-    <main>
-      <section className="about">
-        <h1>Gitarren{'\u00ad'}-Stimmgerät</h1>
-        <dl>
-          <div>
-            <dt>Rad</dt>
-            <dd>Die Rosette dreht den gespielten Ton unter die Marke am Griffbrett.</dd>
-          </div>
-          <div>
-            <dt>Nadel</dt>
-            <dd>Links heißt zu tief, rechts zu hoch, in der Mitte stimmt die Saite.</dd>
-          </div>
-          <div>
-            <dt>Durchschnitt</dt>
-            <dd>Der Steg mittelt die letzten drei Sekunden. Die Punkte sind Einzelmessungen.</dd>
-          </div>
-          <div>
-            <dt>Wirbel</dt>
-            <dd>Antippen hält eine Saite fest, nochmal antippen löst sie.</dd>
-          </div>
-        </dl>
-      </section>
+    <div className="min-h-dvh pb-24 flex flex-col justify-between selection:bg-amber-500/30">
+      <OfflineIndicator />
 
-      <div className="guitar">
-        <StillGuitarSvg />
-        <LiveGuitarSvg
-          svgRef={svgRef}
-          wheelRef={wheelRef}
-          haloRef={haloRef}
-          needleRef={needleRef}
-          needlePathRef={needlePathRef}
-          noteRef={noteRef}
-          noteMainRef={noteMainRef}
-          noteOctRef={noteOctRef}
-          hzRef={hzRef}
-          dotsRef={dotsRef}
-          avgMRef={avgMRef}
-          avgPRef={avgPRef}
-          tipRef={tipRef}
-          avgTRef={avgTRef}
-          onPegSelect={handlePegSelect}
-        />
-        <button id="hole" type="button" hidden={running} onClick={() => void startMic()}>
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.7}
-            strokeLinecap="round"
-            aria-hidden="true"
+      <main className="w-full max-w-6xl mx-auto px-4 pt-3 pb-6 flex-1 flex flex-col justify-center">
+        {/* Tab 1: Gitarre — bleibt immer gemountet, damit Refs, Audio & Nadel beim Tab-Wechsel erhalten bleiben */}
+        <div
+          hidden={activeTab !== 'guitar'}
+          className={
+            activeTab === 'guitar'
+              ? cfg.orientation === 'horizontal'
+                ? 'flex flex-col items-center justify-center gap-4 w-full'
+                : 'flex flex-col lg:flex-row items-center justify-center gap-4 lg:gap-12 w-full'
+              : 'hidden'
+          }
+        >
+          {cfg.orientation !== 'horizontal' && (
+            <div className="hidden lg:block w-64 shrink-0">
+              <h1>Gitarren{'\u00ad'}-Stimmgerät</h1>
+              <dl>
+                <div>
+                  <dt>Rad & Strobe</dt>
+                  <dd>Die Rosette dreht zum Ton; der Strobe-Ring steht bei exakt 0 Cent still.</dd>
+                </div>
+                <div>
+                  <dt>Nadel</dt>
+                  <dd>Links heißt zu tief, rechts zu hoch, in der Mitte stimmt die Saite.</dd>
+                </div>
+                <div>
+                  <dt>Durchschnitt</dt>
+                  <dd>Der Steg mittelt die letzten drei Sekunden. Die Punkte sind Einzelmessungen.</dd>
+                </div>
+                <div>
+                  <dt>Wirbel</dt>
+                  <dd>Antippen hält eine Saite fest, nochmal antippen löst sie.</dd>
+                </div>
+              </dl>
+            </div>
+          )}
+
+          <div
+            className={`guitar view-${cfg.viewMode} orient-${cfg.orientation}`}
+            style={{ aspectRatio: viewGeo.aspectRatio }}
           >
-            <rect x={9} y={2.5} width={6} height={11.5} rx={3} />
-            <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7" />
-          </svg>
-          <span>
-            Stimmen
-            <br />
-            starten
-          </span>
-        </button>
-      </div>
+            <StillGuitarSvg
+              guitarType={cfg.guitarType}
+              guitarColor={cfg.guitarColor}
+              viewMode={cfg.viewMode}
+              orientation={cfg.orientation}
+              handedness={cfg.handedness}
+            />
+            <LiveGuitarSvg
+              guitarType={cfg.guitarType}
+              guitarColor={cfg.guitarColor}
+              viewMode={cfg.viewMode}
+              orientation={cfg.orientation}
+              strobeMode={cfg.strobeMode}
+              svgRef={svgRef}
+              wheelRef={wheelRef}
+              strobeRef={strobeRef}
+              haloRef={haloRef}
+              needleRef={needleRef}
+              needlePathRef={needlePathRef}
+              noteRef={noteRef}
+              noteMainRef={noteMainRef}
+              noteOctRef={noteOctRef}
+              hzRef={hzRef}
+              dotsRef={dotsRef}
+              avgMRef={avgMRef}
+              avgPRef={avgPRef}
+              tipRef={tipRef}
+              avgTRef={avgTRef}
+              onPegSelect={handlePegSelect}
+            />
+            {viewGeo.holeStyle && (
+              <button
+                id="hole"
+                type="button"
+                hidden={running}
+                style={viewGeo.holeStyle}
+                onClick={() => void startMic()}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.7}
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <rect x={9} y={2.5} width={6} height={11.5} rx={3} />
+                  <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7" />
+                </svg>
+                <span>
+                  Stimmen
+                  <br />
+                  starten
+                </span>
+              </button>
+            )}
+          </div>
 
-      <section className="panel" aria-label="Einstellungen">
-        <div className="seg actions">
+          <div className="w-full max-w-[420px] lg:w-68 flex flex-col gap-3 items-center shrink-0">
+            {/* Abschluss-Hinweis wenn alle 6 Saiten gestimmt sind */}
+            {allStringsTuned && (
+              <div
+                role="status"
+                className="w-full flex items-center justify-center gap-2 rounded-xl border border-emerald-300/45 bg-emerald-400/15 px-3 py-2 text-sm font-medium text-emerald-200"
+              >
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>Alle Saiten gestimmt!</span>
+              </div>
+            )}
+
+            {/* Kompakte Live-Anzeige für Ansichten ohne unteren Gitarrenkorpus */}
+            <div className={showReadoutStrip ? 'readout-strip' : 'hidden'}>
+              <div className="readout-top">
+                <span ref={stripNoteRef} className="readout-note">
+                  {running ? '·' : '—'}
+                </span>
+                <span ref={stripTipRef} className="readout-tip">
+                  Bereit zum Stimmen
+                </span>
+                <span ref={stripHzRef} className="readout-hz" />
+              </div>
+              <div className="readout-meter">
+                <div ref={stripMarkerRef} className="readout-marker" style={{ left: '50%' }} />
+              </div>
+              <div ref={stripAvgRef} className="readout-avg" />
+            </div>
+
+            <div className="seg actions w-full">
+              <button
+                id="mic"
+                type="button"
+                className={
+                  running
+                    ? 'on flex items-center justify-center gap-2'
+                    : 'flex items-center justify-center gap-2'
+                }
+                onClick={() => (running ? stopMic() : void startMic())}
+              >
+                <Mic className="w-4 h-4 shrink-0" />
+                {running ? 'Mikro aus' : 'Mikrofon starten'}
+              </button>
+              <button
+                id="tone"
+                type="button"
+                className="flex items-center justify-center gap-2"
+                onClick={handleTone}
+              >
+                <Volume2 className="w-4 h-4 shrink-0" />
+                Ton hören
+              </button>
+            </div>
+            {msg && (
+              <p
+                id="msg"
+                role="alert"
+                className="w-full bg-black/30 p-2.5 rounded-lg border border-amber-500/30"
+              >
+                {msg}
+              </p>
+            )}
+            <div className="w-full flex items-center justify-center gap-2 flex-wrap">
+              <button
+                type="button"
+                className="chip-btn"
+                aria-pressed={cfg.stageMode}
+                onClick={() => applyConfig({ ...rtRef.current.cfg, stageMode: !cfg.stageMode })}
+              >
+                {cfg.stageMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                {cfg.stageMode ? 'Stage an' : 'Stage'}
+              </button>
+              <button
+                type="button"
+                className="chip-btn"
+                aria-pressed={cfg.strobeMode}
+                onClick={() => applyConfig({ ...rtRef.current.cfg, strobeMode: !cfg.strobeMode })}
+              >
+                Strobe
+              </button>
+              {doneCount > 0 && (
+                <button type="button" className="chip-btn" onClick={handleResetDone}>
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Haken ({doneCount}/6)
+                </button>
+              )}
+            </div>
+            <div className="text-center text-xs text-emerald-100/70">
+              {typeLabel} · {finish.label} · <strong className="text-amber-200">{cfg.tuning}</strong>{' '}
+              ({cfg.a4} Hz)
+            </div>
+          </div>
+        </div>
+
+        {/* Tab 2: Metronom — bleibt ebenfalls gemountet, damit der Takt beim Tab-Wechsel weiterläuft */}
+        <div hidden={activeTab !== 'metronome'} className={activeTab === 'metronome' ? 'w-full' : 'hidden'}>
+          <MetronomeTab />
+        </div>
+
+        {/* Tab 3: Einstellungen */}
+        {activeTab === 'settings' && (
+          <div className="w-full max-w-lg mx-auto py-2 flex flex-col gap-4">
+            <h1 className="text-center mb-1">Einstellungen</h1>
+
+            <section className="settings-group" aria-label="Stimmung und Tonhöhe">
+              <h2 className="settings-group-title">Stimmung & Erkennung</h2>
+              <div className="panel">
+                <div className="field">
+                  <label htmlFor="tuning">Stimmung</label>
+                  <select
+                    id="tuning"
+                    value={cfg.tuning}
+                    onChange={(e) =>
+                      handleResetTuning({ ...rtRef.current.cfg, tuning: e.target.value })
+                    }
+                  >
+                    {TUNING_KEYS.map((k) => (
+                      <option key={k} value={k}>
+                        {k}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <span>Erkennung</span>
+                  <div className="seg" id="mode">
+                    <button
+                      type="button"
+                      data-v="auto"
+                      aria-pressed={cfg.mode === 'auto'}
+                      onClick={() => handleMode('auto')}
+                    >
+                      Saiten
+                    </button>
+                    <button
+                      type="button"
+                      data-v="chrom"
+                      aria-pressed={cfg.mode === 'chrom'}
+                      onClick={() => handleMode('chrom')}
+                    >
+                      Alle Töne
+                    </button>
+                  </div>
+                </div>
+                <div className="field">
+                  <span>Kammerton a¹</span>
+                  <div className="step">
+                    <button
+                      type="button"
+                      id="aDown"
+                      aria-label="Kammerton tiefer"
+                      onClick={() => handleA4(-1)}
+                    >
+                      −
+                    </button>
+                    <output id="aOut">{cfg.a4} Hz</output>
+                    <button
+                      type="button"
+                      id="aUp"
+                      aria-label="Kammerton höher"
+                      onClick={() => handleA4(1)}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+                <div className="field">
+                  <span>Notennamen</span>
+                  <div className="seg" id="names">
+                    <button
+                      type="button"
+                      data-v="de"
+                      aria-pressed={cfg.names === 'de'}
+                      onClick={() => handleNames('de')}
+                    >
+                      B, H
+                    </button>
+                    <button
+                      type="button"
+                      data-v="en"
+                      aria-pressed={cfg.names === 'en'}
+                      onClick={() => handleNames('en')}
+                    >
+                      A♯, B
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section className="settings-group" aria-label="Profi-Funktionen">
+              <h2 className="settings-group-title">Profi-Funktionen</h2>
+              <div className="field">
+                <span>Präzisions-Strobe-Ring</span>
+                <div className="seg" role="group" aria-label="Strobe-Ring">
+                  <button
+                    type="button"
+                    aria-pressed={cfg.strobeMode}
+                    onClick={() => applyConfig({ ...rtRef.current.cfg, strobeMode: true })}
+                  >
+                    An
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={!cfg.strobeMode}
+                    onClick={() => applyConfig({ ...rtRef.current.cfg, strobeMode: false })}
+                  >
+                    Aus
+                  </button>
+                </div>
+              </div>
+              <div className="field">
+                <span>Bestätigungs-Ton (Chime)</span>
+                <div className="seg" role="group" aria-label="Bestätigungs-Ton">
+                  <button
+                    type="button"
+                    aria-pressed={cfg.chimeEnabled}
+                    onClick={() => handleToggleChime(true)}
+                  >
+                    An
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={!cfg.chimeEnabled}
+                    onClick={() => handleToggleChime(false)}
+                  >
+                    Aus
+                  </button>
+                </div>
+              </div>
+              <div className="field">
+                <span>Vibration (Haptik)</span>
+                <div className="seg" role="group" aria-label="Vibration">
+                  <button
+                    type="button"
+                    aria-pressed={cfg.hapticsEnabled}
+                    onClick={() => handleToggleHaptics(true)}
+                  >
+                    An
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={!cfg.hapticsEnabled}
+                    onClick={() => handleToggleHaptics(false)}
+                  >
+                    Aus
+                  </button>
+                </div>
+              </div>
+              <div className="field">
+                <span>Stage-Modus (Bühnenkontrast)</span>
+                <div className="seg" role="group" aria-label="Stage-Modus">
+                  <button
+                    type="button"
+                    aria-pressed={cfg.stageMode}
+                    onClick={() => applyConfig({ ...rtRef.current.cfg, stageMode: true })}
+                  >
+                    An
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={!cfg.stageMode}
+                    onClick={() => applyConfig({ ...rtRef.current.cfg, stageMode: false })}
+                  >
+                    Aus
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section className="settings-group" aria-label="Gitarre und Farbe">
+              <h2 className="settings-group-title">Gitarrentyp & Farbe</h2>
+              <div className="field">
+                <span>Modell</span>
+                <div className="type-grid" role="group" aria-label="Gitarrentyp">
+                  {GUITAR_TYPE_OPTIONS.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className="type-btn"
+                      aria-pressed={cfg.guitarType === t.id}
+                      onClick={() => applyConfig({ ...rtRef.current.cfg, guitarType: t.id })}
+                    >
+                      <span>{t.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="field">
+                <span>Lackierung</span>
+                <div className="swatch-grid" role="group" aria-label="Farbe der Gitarre">
+                  {GUITAR_FINISH_LIST.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className="swatch-btn"
+                      aria-pressed={cfg.guitarColor === f.id}
+                      onClick={() => applyConfig({ ...rtRef.current.cfg, guitarColor: f.id })}
+                    >
+                      <span className="swatch-dot" style={{ background: f.swatch }} />
+                      <span>{f.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <section className="settings-group" aria-label="Ansicht und Ausrichtung">
+              <h2 className="settings-group-title">Ansicht & Ausrichtung</h2>
+              <div className="field">
+                <span>Ausschnitt</span>
+                <div className="seg" role="group" aria-label="Ausschnitt">
+                  {VIEW_MODE_OPTIONS.map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      aria-pressed={cfg.viewMode === v.id}
+                      onClick={() => applyConfig({ ...rtRef.current.cfg, viewMode: v.id })}
+                    >
+                      {v.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="field">
+                <span>Ausrichtung</span>
+                <div className="seg" role="group" aria-label="Ausrichtung">
+                  {ORIENTATION_OPTIONS.map((o) => (
+                    <button
+                      key={o.id}
+                      type="button"
+                      aria-pressed={cfg.orientation === o.id}
+                      onClick={() => applyConfig({ ...rtRef.current.cfg, orientation: o.id })}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="field">
+                <span>Spielhand</span>
+                <div className="seg" role="group" aria-label="Spielhand">
+                  <button
+                    type="button"
+                    aria-pressed={cfg.handedness === 'right'}
+                    onClick={() => applyConfig({ ...rtRef.current.cfg, handedness: 'right' })}
+                  >
+                    Rechtshänder
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={cfg.handedness === 'left'}
+                    onClick={() => applyConfig({ ...rtRef.current.cfg, handedness: 'left' })}
+                  >
+                    Linkshänder
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section className="settings-group" aria-label="App und Offline-Modus">
+              <h2 className="settings-group-title">App & Offline (PWA)</h2>
+              <PWAInstallButton />
+            </section>
+
+            <section className="settings-group" aria-label="Anleitung">
+              <h2 className="settings-group-title">Anleitung</h2>
+              <dl>
+                <div>
+                  <dt>Rad & Strobe</dt>
+                  <dd>Die Rosette dreht zum Ton; der Strobe-Ring friert exakt bei 0 Cent ein.</dd>
+                </div>
+                <div>
+                  <dt>Nadel</dt>
+                  <dd>Links heißt zu tief, rechts zu hoch, in der Mitte stimmt die Saite.</dd>
+                </div>
+                <div>
+                  <dt>Durchschnitt</dt>
+                  <dd>Der Steg mittelt die letzten drei Sekunden. Die Punkte sind Einzelmessungen.</dd>
+                </div>
+                <div>
+                  <dt>Wirbel</dt>
+                  <dd>Antippen hält eine Saite fest, nochmal antippen löst sie.</dd>
+                </div>
+              </dl>
+            </section>
+
+            <button
+              type="button"
+              onClick={handleResetAll}
+              className="flex items-center justify-center gap-2 text-sm text-emerald-100/80"
+            >
+              <RotateCcw className="w-4 h-4" />
+              Auf Standard zurücksetzen
+            </button>
+          </div>
+        )}
+      </main>
+
+      {/* iOS-Style Bottom Tab Bar (3 Tabs) */}
+      <nav
+        aria-label="Navigation"
+        className="tabbar fixed bottom-0 left-0 right-0 z-50 pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="max-w-md mx-auto grid grid-cols-3 h-16 items-center px-2">
           <button
-            id="mic"
             type="button"
-            className={running ? 'on' : undefined}
-            onClick={() => (running ? stopMic() : void startMic())}
+            aria-current={activeTab === 'guitar' ? 'page' : undefined}
+            onClick={() => setActiveTab('guitar')}
+            className={`tabbar-btn flex flex-col items-center justify-center gap-1 transition-colors ${
+              activeTab === 'guitar'
+                ? 'text-amber-300 font-semibold'
+                : 'text-emerald-200/60 hover:text-emerald-100'
+            }`}
           >
-            {running ? 'Mikrofon aus' : 'Mikrofon starten'}
+            <Music className="w-5 h-5" />
+            <span className="text-xs">Stimmgerät</span>
           </button>
-          <button id="tone" type="button" onClick={handleTone}>
-            Ton anhören
-          </button>
-        </div>
-        <p id="msg" role="alert">
-          {msg}
-        </p>
-        <div className="field">
-          <label htmlFor="tuning">Stimmung</label>
-          <select
-            id="tuning"
-            value={cfg.tuning}
-            onChange={(e) => handleResetTuning({ ...rtRef.current.cfg, tuning: e.target.value })}
+          <button
+            type="button"
+            aria-current={activeTab === 'metronome' ? 'page' : undefined}
+            onClick={() => setActiveTab('metronome')}
+            className={`tabbar-btn flex flex-col items-center justify-center gap-1 transition-colors ${
+              activeTab === 'metronome'
+                ? 'text-amber-300 font-semibold'
+                : 'text-emerald-200/60 hover:text-emerald-100'
+            }`}
           >
-            {TUNING_KEYS.map((k) => (
-              <option key={k} value={k}>
-                {k}
-              </option>
-            ))}
-          </select>
+            <Timer className="w-5 h-5" />
+            <span className="text-xs">Metronom</span>
+          </button>
+          <button
+            type="button"
+            aria-current={activeTab === 'settings' ? 'page' : undefined}
+            onClick={() => setActiveTab('settings')}
+            className={`tabbar-btn flex flex-col items-center justify-center gap-1 transition-colors ${
+              activeTab === 'settings'
+                ? 'text-amber-300 font-semibold'
+                : 'text-emerald-200/60 hover:text-emerald-100'
+            }`}
+          >
+            <Sliders className="w-5 h-5" />
+            <span className="text-xs">Einstellungen</span>
+          </button>
         </div>
-        <div className="field">
-          <span>Erkennung</span>
-          <div className="seg" id="mode">
-            <button
-              type="button"
-              data-v="auto"
-              aria-pressed={cfg.mode === 'auto'}
-              onClick={() => handleMode('auto')}
-            >
-              Saiten
-            </button>
-            <button
-              type="button"
-              data-v="chrom"
-              aria-pressed={cfg.mode === 'chrom'}
-              onClick={() => handleMode('chrom')}
-            >
-              Alle Töne
-            </button>
-          </div>
-        </div>
-        <div className="field">
-          <span>Kammerton a¹</span>
-          <div className="step">
-            <button type="button" id="aDown" aria-label="Kammerton tiefer" onClick={() => handleA4(-1)}>
-              −
-            </button>
-            <output id="aOut">{cfg.a4} Hz</output>
-            <button type="button" id="aUp" aria-label="Kammerton höher" onClick={() => handleA4(1)}>
-              +
-            </button>
-          </div>
-        </div>
-        <div className="field">
-          <span>Notennamen</span>
-          <div className="seg" id="names">
-            <button
-              type="button"
-              data-v="de"
-              aria-pressed={cfg.names === 'de'}
-              onClick={() => handleNames('de')}
-            >
-              B, H
-            </button>
-            <button
-              type="button"
-              data-v="en"
-              aria-pressed={cfg.names === 'en'}
-              onClick={() => handleNames('en')}
-            >
-              A♯, B
-            </button>
-          </div>
-        </div>
-      </section>
+      </nav>
+
       <div ref={sayRef} className="sr" id="say" aria-live="polite" />
-    </main>
+    </div>
   );
 }
