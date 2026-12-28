@@ -976,9 +976,9 @@ export default function App() {
           </div>
         </div>
 
-        {/* Tab 2: Metronom — bleibt ebenfalls gemountet, damit der Takt beim Tab-Wechsel weiterläuft */}
+        {/* Tab 2: Metronom & Jamming — bleibt ebenfalls gemountet, damit der Takt beim Tab-Wechsel weiterläuft */}
         <div hidden={activeTab !== 'metronome'} className={activeTab === 'metronome' ? 'w-full' : 'hidden'}>
-          <MetronomeTab />
+          <MetronomeTab nameSystem={cfg.names} />
         </div>
 
         {/* Tab 3: Einstellungen */}
@@ -1304,14 +1304,14 @@ export default function App() {
             type="button"
             aria-current={activeTab === 'metronome' ? 'page' : undefined}
             onClick={() => setActiveTab('metronome')}
-            className={`tabbar-btn flex flex-col items-center justify-center gap-1 transition-colors ${
+            className={`tabbar-btn flex flex-col items-center justify-center gap-0.5 transition-colors ${
               activeTab === 'metronome'
                 ? 'text-amber-300 font-semibold'
                 : 'text-emerald-200/60 hover:text-emerald-100'
             }`}
           >
-            <Timer className="w-5 h-5" />
-            <span className="text-xs">Metronom</span>
+            <Timer className="w-5 h-5 shrink-0" />
+            <span className="text-[10.5px] leading-tight text-center">Metronom &amp; Jamming</span>
           </button>
           <button
             type="button"

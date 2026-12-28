@@ -258,6 +258,39 @@ button:hover,select:hover{border-color:var(--brass)}
 .groove-step.current{background:var(--tune);transform:scaleY(1.35);box-shadow:0 0 10px rgba(141,242,195,.75)}
 .groove-step.current.beat-start{background:var(--brass);box-shadow:0 0 12px rgba(224,185,111,.85)}
 
+/* Pentatonik-Griffbrett */
+.penta-wrap{display:grid;gap:12px;width:100%}
+.penta-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.penta-title{display:grid;gap:2px}
+.penta-title strong{font-size:15.5px;font-weight:700;color:var(--ivory)}
+.penta-notes{font-size:12.5px;color:var(--brass);font-weight:500;letter-spacing:.02em}
+.penta-label-toggle{display:inline-flex;gap:4px}
+.penta-mini-btn{min-height:30px;padding:0 10px;border-radius:8px;font-size:12px;color:var(--muted);background:rgba(4,18,15,.45)}
+.penta-mini-btn[aria-pressed=true]{background:var(--ivory);color:#17342e;border-color:var(--ivory);font-weight:600}
+
+.penta-boxes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.penta-box-btn{min-height:34px;padding:0 4px;border-radius:9px;font-size:12.5px;font-weight:500;white-space:nowrap}
+.penta-box-btn[aria-pressed=true]{background:var(--ivory);color:#17342e;border-color:var(--ivory);font-weight:700}
+
+.penta-board-scroll{width:100%;overflow-x:auto;border-radius:12px;border:1px solid rgba(246,236,214,.14);background:rgba(6,16,14,.55);padding:6px 4px;-webkit-overflow-scrolling:touch}
+.penta-svg{display:block;width:100%;height:auto}
+.penta-string-label{font-size:11.5px;font-weight:600;text-anchor:middle}
+.penta-fret-num{font-size:11px;font-weight:600;fill:rgba(217,203,176,.58);text-anchor:middle;font-variant-numeric:tabular-nums}
+.penta-fret-num.is-inlay{fill:var(--brass)}
+.penta-dot{cursor:pointer;outline:none}
+.penta-dot circle{transition:r .1s ease,filter .12s ease}
+.penta-dot:hover circle,.penta-dot.is-active circle{filter:drop-shadow(0 0 8px rgba(141,242,195,.85))}
+.penta-dot.is-root:hover circle,.penta-dot.is-root.is-active circle{filter:drop-shadow(0 0 9px rgba(224,185,111,.95))}
+.penta-dot-text{font-weight:700;text-anchor:middle;pointer-events:none;font-family:var(--font)}
+
+.penta-legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.penta-legend-item{display:inline-flex;align-items:center;gap:6px}
+.penta-swatch{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--tune)}
+.penta-swatch.is-root{background:var(--brass);box-shadow:0 0 0 1px var(--ivory)}
+.penta-hint{margin-left:auto;font-size:11.5px;opacity:.72}
+
+body.stage-mode .penta-board-scroll{background:#000;border-color:rgba(255,255,255,.2)}
+
 /* iOS-Tab-Leiste */
 .tabbar{background:rgba(10,31,28,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid rgba(246,236,214,.14);transition:background-color .25s ease}
 .tabbar-btn{border:0;background:transparent;min-height:48px;padding:4px 8px;border-radius:12px}
@@ -273,4 +306,5 @@ button:hover,select:hover{border-color:var(--brass)}
   .seg button{font-size:13.5px;padding:0 6px}
   .swatch-grid{gap:6px}
   .type-btn{font-size:13px;padding:8px 4px}
+  .penta-boxes{grid-template-columns:repeat(3,minmax(0,1fr))}
 }

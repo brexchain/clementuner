@@ -15,6 +15,8 @@ import {
   type JamKey,
   type JamScale,
 } from '../tuner/grooves';
+import { type NameSystem } from '../tuner/engine';
+import { PentatonicFretboard } from './PentatonicFretboard';
 
 type MetroMode = 'click' | 'groove';
 type TimeSignature = '2/4' | '3/4' | '4/4' | '6/8';
@@ -154,7 +156,11 @@ function scheduleClickSound(
   osc.stop(time + 0.1);
 }
 
-export function MetronomeTab() {
+interface MetronomeTabProps {
+  nameSystem?: NameSystem;
+}
+
+export function MetronomeTab({ nameSystem = 'de' }: MetronomeTabProps) {
   const [cfg, setCfg] = useState<MetronomeConfig>(() => loadMetroConfig());
   const [playing, setPlaying] = useState(false);
   const [activeBeat, setActiveBeat] = useState(-1);
@@ -356,15 +362,54 @@ export function MetronomeTab() {
     };
   }, [stopScheduler]);
 
+  const playFretNote = useCallback(
+    (midi: number) => {
+      const ctx = ensureAudio();
+      const now = ctx.currentTime;
+      const freq = 440 * 2 ** ((midi - 69) / 12);
+      const vol = Math.max(0.18, cfgRef.current.volume * 0.42);
+
+      // Warmer gezupfter Akustik-Ton (Dreieck + sanfter Oberton durch Tiefpass)
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc1.type = 'triangle';
+      osc1.frequency.setValueAtTime(freq, now);
+      osc2.type = 'sawtooth';
+      osc2.frequency.setValueAtTime(freq, now);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(Math.min(4200, freq * 6.5), now);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(480, freq * 1.9), now + 0.55);
+
+      const g2 = ctx.createGain();
+      g2.gain.value = 0.22;
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.05);
+
+      osc1.connect(filter);
+      osc2.connect(g2).connect(filter);
+      filter.connect(gain).connect(ctx.destination);
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + 1.1);
+      osc2.stop(now + 1.1);
+    },
+    [ensureAudio],
+  );
+
   const activeGroove = getGroovePreset(cfg.grooveId);
   const beatCount = cfg.mode === 'groove' ? beatsPerBar(activeGroove.timeSig) : beatsPerBar(cfg.timeSig);
   const isAccentNow = playing && activeBeat === 0 && (cfg.mode === 'groove' || cfg.accentFirst);
 
   return (
     <div className="w-full max-w-lg mx-auto py-2 flex flex-col gap-4 items-center">
-      <h1 className="text-center mb-0">
-        {cfg.mode === 'groove' ? 'Jam-Loop & Beats' : 'Metronom'}
-      </h1>
+      <h1 className="text-center mb-0">Metronom & Jamming</h1>
 
       {/* Modus-Umschalter: Klick vs. Jam-Loop */}
       <div className="seg w-full" role="group" aria-label="Metronom-Modus">
@@ -554,6 +599,16 @@ export function MetronomeTab() {
                 />
               </div>
             </div>
+          </section>
+
+          <section className="settings-group w-full" aria-label="Pentatonik-Formen">
+            <h2 className="settings-group-title">Pentatonik auf dem Griffbrett</h2>
+            <PentatonicFretboard
+              jamKey={cfg.jamKey}
+              jamScale={cfg.jamScale}
+              nameSystem={nameSystem}
+              onPlayNote={playFretNote}
+            />
           </section>
         </>
       )}
